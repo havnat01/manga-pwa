@@ -1,0 +1,19 @@
+{
+  "name": "manga-pwa-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n proxy,web -c cyan,magenta \"npm run dev -w apps/proxy\" \"npm run dev -w apps/web\"",
+    "dev:web": "npm run dev -w apps/web",
+    "dev:proxy": "npm run dev -w apps/proxy",
+    "build": "npm run build -w apps/web && npm run typecheck -w apps/proxy",
+    "test": "npm run test -w apps/proxy && npm run test -w apps/web",
+    "typecheck": "npm run typecheck -w apps/proxy && npm run typecheck -w apps/web && tsc -p api/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

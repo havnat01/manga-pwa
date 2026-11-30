@@ -1,0 +1,236 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { usePreloadImages } from '../../hooks/usePreloadImages';
+import type { PageImage } from '../../sources/types';
+import { SafeImage } from '../SafeImage';
+
+export function calculateScrollPercent(
+  scrollY: number,
+  scrollHeight: number,
+  innerHeight: number
+): number {
+  const scrollable = scrollHeight - innerHeight;
+  if (scrollable <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((scrollY / scrollable) * 100)));
+}
+
+interface VerticalReaderProps {
+  pages: PageImage[];
+  proxyUrl: string;
+  initialScrollPercent?: number;
+  hasPrevChapter: boolean;
+  hasNextChapter: boolean;
+  onToggleOverlay: () => void;
+  onProgress: (scrollPercent: number, pageIndex: number, persist: boolean) => void;
+  onPrevChapter: () => void;
+  onNextChapter: () => void;
+  onBackToDetail: () => void;
+}
+
+export function VerticalReader({
+  pages,
+  proxyUrl,
+  initialScrollPercent = 0,
+  hasPrevChapter,
+  hasNextChapter,
+  onToggleOverlay,
+  onProgress,
+  onPrevChapter,
+  onNextChapter,
+  onBackToDetail,
+}: VerticalReaderProps) {
+  const [visibleIndex, setVisibleIndex] = useState(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const restoredRef = useRef(false);
+  const visibleIndexRef = useRef(0);
+  const latestPercentRef = useRef(initialScrollPercent);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
+
+  usePreloadImages(pages, visibleIndex, proxyUrl, 3);
+
+  // Restore scroll position or scroll to top when chapter mounts
+  useEffect(() => {
+    if (restoredRef.current || pages.length === 0) return;
+
+    if (initialScrollPercent <= 2) {
+      window.scrollTo({ top: 0 });
+      restoredRef.current = true;
+      onProgressRef.current(0, 0, true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable > 0) {
+        window.scrollTo({
+          top: (initialScrollPercent / 100) * scrollable,
+          behavior: 'instant' as ScrollBehavior,
+        });
+      }
+      restoredRef.current = true;
+      latestPercentRef.current = initialScrollPercent;
+      onProgressRef.current(initialScrollPercent, visibleIndexRef.current, false);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [pages, initialScrollPercent]);
+
+  // Observe visible image page index for smart preloading
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root || pages.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idx = Number((entry.target as HTMLElement).dataset.pageIndex ?? '0');
+            if (Number.isFinite(idx)) {
+              visibleIndexRef.current = idx;
+              setVisibleIndex(idx);
+            }
+          }
+        }
+      },
+      { rootMargin: '-20% 0px -20% 0px', threshold: 0.01 }
+    );
+
+    const nodes = root.querySelectorAll('[data-page-index]');
+    nodes.forEach((node) => observer.observe(node));
+
+    return () => observer.disconnect();
+  }, [pages]);
+
+  // Live UI percent updates + trailing debounce persistence so stopping scroll always saves accurately
+  useEffect(() => {
+    let rafId: number | null = null;
+    let persistTimer: number | null = null;
+    let lastPersistAt = 0;
+
+    const readCurrentPercent = () =>
+      calculateScrollPercent(
+        window.scrollY,
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+
+    const flushPersist = () => {
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      // Avoid overwriting a saved scroll position during initial StrictMode/pre-restore unmount
+      if (!restoredRef.current) return;
+      const pct = readCurrentPercent();
+      latestPercentRef.current = pct;
+      lastPersistAt = Date.now();
+      onProgressRef.current(pct, visibleIndexRef.current, true);
+    };
+
+    const handleScroll = () => {
+      if (window.scrollY > 0) {
+        restoredRef.current = true;
+      }
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          const pct = readCurrentPercent();
+          latestPercentRef.current = pct;
+          const now = Date.now();
+          const shouldPersistNow = now - lastPersistAt >= 500;
+          if (shouldPersistNow) {
+            lastPersistAt = now;
+          }
+          onProgressRef.current(pct, visibleIndexRef.current, shouldPersistNow);
+        });
+      }
+
+      // Trailing save guarantees final resting position is persisted after scroll stops
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+      }
+      persistTimer = window.setTimeout(flushPersist, 200);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPersist();
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('pagehide', flushPersist);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      flushPersist();
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pagehide', flushPersist);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      onClick={onToggleOverlay}
+      className="w-full max-w-[820px] mx-auto flex flex-col items-center touch-pan-y select-none bg-black min-h-dvh"
+    >
+      {pages.map((page, index) => (
+        <div
+          key={`${page.index}-${page.url}`}
+          data-page-index={index}
+          className="w-full"
+        >
+          <SafeImage
+            src={page.url}
+            alt={`Trang ${index + 1}`}
+            referer={page.referer}
+            alreadyProxied={page.alreadyProxied}
+            proxyUrl={proxyUrl}
+            loading={index < 3 ? 'eager' : 'lazy'}
+            className="w-full h-auto block"
+          />
+        </div>
+      ))}
+
+      {/* Chapter End Controls */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full px-4 py-8 bg-zinc-950 border-t border-zinc-800/80 flex flex-col items-center gap-3 pb-24"
+      >
+        <p className="text-xs text-zinc-400">Đã hết chương</p>
+        <div className="flex items-center gap-3 w-full max-w-md">
+          <button
+            type="button"
+            disabled={!hasPrevChapter}
+            onClick={onPrevChapter}
+            className="flex-1 flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-zinc-900 border border-zinc-800 text-sm font-medium text-zinc-200 disabled:opacity-35 active:scale-95 transition-all"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Chap trước</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!hasNextChapter}
+            onClick={onNextChapter}
+            className="flex-1 flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-indigo-600 text-sm font-semibold text-white disabled:opacity-35 active:scale-95 transition-all"
+          >
+            <span>Chap sau</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onBackToDetail}
+          className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 mt-1"
+        >
+          Quay về danh sách chương
+        </button>
+      </div>
+    </div>
+  );
+}

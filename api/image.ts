@@ -1,0 +1,9 @@
+import { runProxy } from './_shared';
+
+export async function GET(request: Request): Promise<Response> {
+  return runProxy(request);
+}
+
+export async function OPTIONS(request: Request): Promise<Response> {
+  return runProxy(request);
+}
