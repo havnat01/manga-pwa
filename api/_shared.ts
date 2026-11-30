@@ -1,4 +1,4 @@
-import { handleProxyRequest, type Env } from '../apps/proxy/src/index';
+import { handleProxyRequest, type Env } from '../apps/proxy/src/index.js';
 
 const DEFAULT_ALLOWED_HOSTS =
   'truyenqq*.com,truyenqq*.net,truyenqq*.vn,truyenqq*.org,.hinhhinh.com,.truyenvua.com,.tintruyen.net,.tintruyen.com,.hinhtruyen.com,.mangaqq.net,.mangaqq.com,.cdnqq.xyz,.trangshop.net,.photruyen.com,.qqtaku.com';

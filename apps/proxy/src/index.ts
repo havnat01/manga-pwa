@@ -2,7 +2,7 @@ import {
   parseCsvSet,
   resolveCorsOrigin,
   validateTargetUrl,
-} from './security';
+} from './security.js';
 
 export interface Env {
   ALLOWED_HOSTS?: string;

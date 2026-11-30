@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import worker from './index';
+import worker from './index.js';
 import {
   isHostAllowed,
   isPrivateOrReservedHostname,
   parseCsvSet,
   resolveCorsOrigin,
   validateTargetUrl,
-} from './security';
+} from './security.js';
 
 describe('proxy security', () => {
   const allowedHosts = parseCsvSet('truyenqq*.com,.hinhhinh.com,.truyenvua.com');

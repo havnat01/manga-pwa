@@ -1,4 +1,4 @@
-import { runProxy } from './_shared';
+import { runProxy } from './_shared.js';
 
 export async function GET(request: Request): Promise<Response> {
   return runProxy(request);
