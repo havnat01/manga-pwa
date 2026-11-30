@@ -148,4 +148,91 @@ describe('Reader & SafeImage components', () => {
     unmount();
     vi.useRealTimers();
   });
+
+  it('does not overwrite saved scrollPercent with 0 when unmounting after DOM shrinks', () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 2000,
+    });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 });
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+    const { unmount } = render(
+      <VerticalReader
+        pages={[
+          { index: 0, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+          { index: 1, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+        ]}
+        proxyUrl=""
+        hasPrevChapter={false}
+        hasNextChapter={false}
+        onToggleOverlay={() => {}}
+        onProgress={onProgress}
+        onPrevChapter={() => {}}
+        onNextChapter={() => {}}
+        onBackToDetail={() => {}}
+      />
+    );
+
+    // User scrolls to 75% and stops
+    window.scrollY = 900;
+    fireEvent.scroll(window);
+    vi.advanceTimersByTime(250);
+    expect(onProgress).toHaveBeenLastCalledWith(75, 0, true);
+
+    onProgress.mockClear();
+
+    // Simulate React unmounting reader DOM before cleanup runs (scrollHeight=0, scrollY=0)
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 0,
+    });
+    window.scrollY = 0;
+    unmount();
+
+    expect(onProgress).not.toHaveBeenCalledWith(0, expect.anything(), true);
+    vi.useRealTimers();
+  });
+
+  it('restores to saved pageIndex via scrollIntoView when provided', () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    const scrollIntoViewMock = vi.fn();
+
+    const { container, unmount } = render(
+      <VerticalReader
+        pages={[
+          { index: 0, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+          { index: 1, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+          { index: 2, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+        ]}
+        proxyUrl=""
+        initialScrollPercent={66}
+        initialPageIndex={2}
+        hasPrevChapter={false}
+        hasNextChapter={false}
+        onToggleOverlay={() => {}}
+        onProgress={onProgress}
+        onPrevChapter={() => {}}
+        onNextChapter={() => {}}
+        onBackToDetail={() => {}}
+      />
+    );
+
+    const page2 = container.querySelector('[data-page-index="2"]') as HTMLElement;
+    page2.scrollIntoView = scrollIntoViewMock;
+
+    vi.advanceTimersByTime(400);
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+    expect(onProgress).toHaveBeenCalledWith(66, 2, false);
+
+    unmount();
+    vi.useRealTimers();
+  });
 });

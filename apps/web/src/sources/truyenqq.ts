@@ -200,7 +200,8 @@ export function parseTruyenQQDetailHtml(
 
 export function parseTruyenQQChapterPagesHtml(
   html: string,
-  baseUrl = TRUYENQQ_BASE_URL
+  baseUrl = TRUYENQQ_BASE_URL,
+  skipFirstAndLastPage = true
 ): PageImage[] {
   const cleanBase = baseUrl.replace(/\/+$/, '') || TRUYENQQ_BASE_URL;
   const doc = parseHtml(html);
@@ -212,8 +213,9 @@ export function parseTruyenQQChapterPagesHtml(
     if (url) rawUrls.push(url);
   }
 
-  // Drop first and last page (TruyenQQ inserts ad/promo banners at start & end of chapters)
-  const trimmedUrls = rawUrls.length > 2 ? rawUrls.slice(1, -1) : rawUrls;
+  // Optionally drop first and last page (TruyenQQ inserts ad/promo banners at start & end of chapters)
+  const trimmedUrls =
+    skipFirstAndLastPage && rawUrls.length > 2 ? rawUrls.slice(1, -1) : rawUrls;
 
   return trimmedUrls.map((url, index) => ({
     index,
@@ -277,12 +279,13 @@ export class TruyenQQSource {
     chapterIdOrUrl: string,
     proxyUrl: string,
     signal?: AbortSignal,
-    baseUrl = TRUYENQQ_BASE_URL
+    baseUrl = TRUYENQQ_BASE_URL,
+    skipFirstAndLastPage = true
   ): Promise<PageImage[]> {
     const cleanBase = baseUrl.replace(/\/+$/, '') || TRUYENQQ_BASE_URL;
     const targetUrl = rewriteTruyenQQOrigin(chapterIdOrUrl, cleanBase);
     const html = await fetchTextViaProxy(targetUrl, proxyUrl, cleanBase, signal);
-    return parseTruyenQQChapterPagesHtml(html, cleanBase);
+    return parseTruyenQQChapterPagesHtml(html, cleanBase, skipFirstAndLastPage);
   }
 }
 

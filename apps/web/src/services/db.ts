@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { parseChapterUpdatedAt } from '../sources/chapters';
 import { TRUYENQQ_BASE_URL, TRUYENQQ_SOURCE_ID } from '../sources/truyenqq';
 
 export interface BookmarkRecord {
@@ -11,6 +12,8 @@ export interface BookmarkRecord {
   coverReferer?: string;
   latestChapterId?: string;
   latestChapterTitle?: string;
+  latestChapterUpdatedAt?: string;
+  latestChapterUpdatedAtMs?: number;
   lastCheckedAt?: number;
   addedAt: number;
 }
@@ -26,6 +29,7 @@ export interface HistoryRecord {
   chapterId: string;
   chapterTitle: string;
   scrollPercent: number; // 0..100
+  pageIndex?: number;
   updatedAt: number;
 }
 
@@ -33,6 +37,7 @@ export interface UserSettings {
   key: 'user-settings';
   proxyUrl: string;
   sourceBaseUrl: string;
+  skipFirstAndLastPage: boolean;
 }
 
 export const DEFAULT_PROXY_URL = import.meta.env.DEV
@@ -43,6 +48,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   key: 'user-settings',
   proxyUrl: DEFAULT_PROXY_URL,
   sourceBaseUrl: TRUYENQQ_BASE_URL,
+  skipFirstAndLastPage: true,
 };
 
 class MangaDatabase extends Dexie {
@@ -79,6 +85,8 @@ export async function getSettings(): Promise<UserSettings> {
     key: 'user-settings',
     proxyUrl: existing?.proxyUrl || DEFAULT_SETTINGS.proxyUrl,
     sourceBaseUrl: existing?.sourceBaseUrl || DEFAULT_SETTINGS.sourceBaseUrl,
+    skipFirstAndLastPage:
+      existing?.skipFirstAndLastPage ?? DEFAULT_SETTINGS.skipFirstAndLastPage,
   };
 }
 
@@ -108,8 +116,12 @@ export async function toggleBookmark(
     await db.bookmarks.delete(key);
     return false;
   }
+  const latestChapterUpdatedAtMs =
+    record.latestChapterUpdatedAtMs ??
+    parseChapterUpdatedAt(record.latestChapterUpdatedAt);
   await db.bookmarks.put({
     ...record,
+    latestChapterUpdatedAtMs,
     key,
     addedAt: Date.now(),
     lastCheckedAt: record.latestChapterId ? Date.now() : undefined,
@@ -121,15 +133,22 @@ export async function updateBookmarkLatest(
   sourceId: string,
   comicId: string,
   latestChapterId?: string,
-  latestChapterTitle?: string
+  latestChapterTitle?: string,
+  latestChapterUpdatedAt?: string
 ): Promise<void> {
   const key = makeComicKey(comicId, sourceId);
   const existing = await db.bookmarks.get(key);
   if (!existing) return;
+  const nextUpdatedAt = latestChapterUpdatedAt ?? existing.latestChapterUpdatedAt;
+  const parsedUpdatedAtMs = latestChapterUpdatedAt
+    ? parseChapterUpdatedAt(latestChapterUpdatedAt)
+    : existing.latestChapterUpdatedAtMs;
   await db.bookmarks.put({
     ...existing,
     latestChapterId: latestChapterId ?? existing.latestChapterId,
     latestChapterTitle: latestChapterTitle ?? existing.latestChapterTitle,
+    latestChapterUpdatedAt: nextUpdatedAt,
+    latestChapterUpdatedAtMs: parsedUpdatedAtMs,
     lastCheckedAt: Date.now(),
   });
 }

@@ -61,7 +61,8 @@ export function DetailPage() {
             TRUYENQQ_SOURCE_ID,
             comicId,
             normalizedChapters[0].id,
-            normalizedChapters[0].title
+            normalizedChapters[0].title,
+            normalizedChapters[0].updatedAt
           );
         }
       } catch (err) {
@@ -107,6 +108,7 @@ export function DetailPage() {
       coverReferer: detail.coverReferer,
       latestChapterId: latest?.id,
       latestChapterTitle: latest?.title,
+      latestChapterUpdatedAt: latest?.updatedAt,
     });
     setBookmarked(next);
   };

@@ -25,6 +25,7 @@ describe('ExplorePage race condition cancellation', () => {
         key: 'user-settings',
         proxyUrl: 'http://localhost:8787',
         sourceBaseUrl: 'https://truyenqqko.com',
+        skipFirstAndLastPage: true,
       },
       settingsLoaded: true,
       updateSettings: vi.fn(),

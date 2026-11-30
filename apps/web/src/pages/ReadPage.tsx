@@ -22,6 +22,7 @@ export function ReadPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [initialScrollPercent, setInitialScrollPercent] = useState(0);
+  const [initialPageIndex, setInitialPageIndex] = useState<number | undefined>(undefined);
   const [progressLabel, setProgressLabel] = useState('0%');
 
   const loadedComicRef = useRef<string>('');
@@ -73,7 +74,8 @@ export function ReadPage() {
             chapterId,
             settings.proxyUrl,
             controller.signal,
-            settings.sourceBaseUrl
+            settings.sourceBaseUrl,
+            settings.skipFirstAndLastPage
           ),
           comicId ? getComicHistory(comicId, TRUYENQQ_SOURCE_ID) : Promise.resolve(undefined),
         ]);
@@ -81,9 +83,11 @@ export function ReadPage() {
         setPages(loadedPages);
         if (hist && hist.chapterId === chapterId) {
           setInitialScrollPercent(hist.scrollPercent);
+          setInitialPageIndex(hist.pageIndex);
           setProgressLabel(`${hist.scrollPercent}%`);
         } else {
           setInitialScrollPercent(0);
+          setInitialPageIndex(undefined);
           setProgressLabel('0%');
         }
       } catch (err) {
@@ -98,7 +102,14 @@ export function ReadPage() {
       active = false;
       controller.abort();
     };
-  }, [settingsLoaded, comicId, chapterId, settings.proxyUrl, settings.sourceBaseUrl]);
+  }, [
+    settingsLoaded,
+    comicId,
+    chapterId,
+    settings.proxyUrl,
+    settings.sourceBaseUrl,
+    settings.skipFirstAndLastPage,
+  ]);
 
   const chapters = detail?.chapters ?? [];
   const { currentChapter, prevChapter, nextChapter } = useMemo(
@@ -128,7 +139,7 @@ export function ReadPage() {
   }, [navigate, comicId]);
 
   const handleProgress = useCallback(
-    (scrollPercent: number, persist: boolean) => {
+    (scrollPercent: number, pageIndex: number, persist: boolean) => {
       setProgressLabel(`${scrollPercent}%`);
       const currentDetail = detailRef.current;
       if (!persist || !comicId || !chapterId) return;
@@ -143,6 +154,7 @@ export function ReadPage() {
         chapterId,
         chapterTitle: currentChapter?.title ?? 'Chương hiện tại',
         scrollPercent,
+        pageIndex,
       });
     },
     [comicId, chapterId, currentChapter?.title]
@@ -207,10 +219,11 @@ export function ReadPage() {
           pages={pages}
           proxyUrl={settings.proxyUrl}
           initialScrollPercent={initialScrollPercent}
+          initialPageIndex={initialPageIndex}
           hasPrevChapter={Boolean(prevChapter)}
           hasNextChapter={Boolean(nextChapter)}
           onToggleOverlay={() => setOverlayVisible((v) => !v)}
-          onProgress={(pct, _pageIdx, persist) => handleProgress(pct, persist)}
+          onProgress={(pct, pageIdx, persist) => handleProgress(pct, pageIdx, persist)}
           onPrevChapter={() => prevChapter && navigateToChapter(prevChapter.id)}
           onNextChapter={() => nextChapter && navigateToChapter(nextChapter.id)}
           onBackToDetail={goBackToDetail}

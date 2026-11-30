@@ -25,10 +25,16 @@ export function LibraryPage() {
   const autoCheckedRef = useRef(false);
 
   const loadData = useCallback(async () => {
-    const [bms, hist] = await Promise.all([
-      db.bookmarks.orderBy('addedAt').reverse().toArray(),
+    const [rawBms, hist] = await Promise.all([
+      db.bookmarks.toArray(),
       getAllHistory(),
     ]);
+    const bms = [...rawBms].sort((a, b) => {
+      const timeA = a.latestChapterUpdatedAtMs ?? 0;
+      const timeB = b.latestChapterUpdatedAtMs ?? 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return b.addedAt - a.addedAt;
+    });
     setBookmarks(bms);
     setHistory(hist);
     return bms;
@@ -71,7 +77,13 @@ export function LibraryPage() {
               );
               const latest = normalizeChaptersNewestFirst(detail.chapters)[0];
               if (latest) {
-                await updateBookmarkLatest(bm.sourceId, bm.comicId, latest.id, latest.title);
+                await updateBookmarkLatest(
+                  bm.sourceId,
+                  bm.comicId,
+                  latest.id,
+                  latest.title,
+                  latest.updatedAt
+                );
               }
             } catch {
               // Skip single failed comic check silently
@@ -251,6 +263,7 @@ export function LibraryPage() {
                             }`}
                           >
                             Mới nhất: {bm.latestChapterTitle}
+                            {bm.latestChapterUpdatedAt ? ` • ${bm.latestChapterUpdatedAt}` : ''}
                           </p>
                         )}
                       </div>

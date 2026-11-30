@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getAdjacentChapters, hasNewerChapter, normalizeChaptersNewestFirst } from './chapters';
+import {
+  getAdjacentChapters,
+  hasNewerChapter,
+  normalizeChaptersNewestFirst,
+  parseChapterUpdatedAt,
+} from './chapters';
 import { extractImageUrl, resolveUrl } from './html-helper';
 import {
   buildTruyenQQCategoryUrl,
@@ -210,5 +215,18 @@ describe('TruyenQQ category URLs & parsers', () => {
       </div>
     `;
     expect(parseTruyenQQChapterPagesHtml(shortChapterHtml)).toHaveLength(2);
+    expect(parseTruyenQQChapterPagesHtml(chapterHtml, undefined, false)).toHaveLength(4);
+  });
+
+  it('parses chapter updatedAt timestamps for library sorting', () => {
+    const now = new Date(2026, 10, 30, 12, 0, 0).getTime();
+    expect(parseChapterUpdatedAt('Vừa xong', now)).toBe(now);
+    expect(parseChapterUpdatedAt('2 giờ trước', now)).toBe(now - 2 * 3_600_000);
+    expect(parseChapterUpdatedAt('3 ngày trước', now)).toBe(now - 3 * 86_400_000);
+    expect(parseChapterUpdatedAt('29/11/2026', now)).toBe(new Date(2026, 10, 29, 0, 0).getTime());
+    expect(parseChapterUpdatedAt('14:30 29/11/2026', now)).toBe(
+      new Date(2026, 10, 29, 14, 30).getTime()
+    );
+    expect(parseChapterUpdatedAt('')).toBeUndefined();
   });
 });

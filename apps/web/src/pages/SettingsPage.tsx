@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Globe, RotateCcw, Server, Upload } from 'lucide-react';
+import { BookOpen, CheckCircle2, Download, Globe, RotateCcw, Server, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { exportBackupJson, importBackupJson } from '../services/backup';
@@ -288,7 +288,44 @@ export function SettingsPage() {
         )}
       </section>
 
-      {/* 3. Export / Import Backup */}
+      {/* 3. Reader Settings */}
+      <section className="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-indigo-400" />
+          <h2 className="text-sm font-bold text-zinc-100">Trình đọc truyện</h2>
+        </div>
+
+        <label className="flex items-start justify-between gap-4 cursor-pointer select-none">
+          <div className="space-y-1">
+            <div className="text-sm font-medium text-zinc-100">
+              Bỏ trang đầu và trang cuối
+            </div>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Tự động ẩn trang đầu tiên và trang cuối cùng của mỗi chương (thường là banner quảng cáo
+              trên TruyenQQ). Tắt tùy chọn này nếu chương có ít ảnh hoặc bị mất trang nội dung.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.skipFirstAndLastPage}
+            onClick={() =>
+              void updateSettings({ skipFirstAndLastPage: !settings.skipFirstAndLastPage })
+            }
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              settings.skipFirstAndLastPage ? 'bg-indigo-600' : 'bg-zinc-700'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                settings.skipFirstAndLastPage ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </label>
+      </section>
+
+      {/* 4. Export / Import Backup */}
       <section className="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
         <h2 className="text-sm font-bold text-zinc-100">Sao lưu dữ liệu (Export / Import)</h2>
         <p className="text-xs text-zinc-400">

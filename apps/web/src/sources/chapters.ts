@@ -67,3 +67,57 @@ export function hasNewerChapter(
 
   return true;
 }
+
+/**
+ * Parses TruyenQQ chapter update time strings (e.g. "29/11/2026", "14:30 29/11/2026",
+ * "2 giờ trước", "3 ngày trước", "Vừa xong") into a epoch-ms timestamp for sorting.
+ */
+export function parseChapterUpdatedAt(
+  text?: string,
+  referenceNow = Date.now()
+): number | undefined {
+  if (!text) return undefined;
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('vừa xong') || lower.includes('mới đây')) {
+    return referenceNow;
+  }
+
+  const relMatch = lower.match(
+    /(\d+)\s*(giây|phút|giờ|ngày|tuần|tháng|năm)\s*trước/
+  );
+  if (relMatch) {
+    const amount = Number(relMatch[1]);
+    const unit = relMatch[2];
+    const unitMs: Record<string, number> = {
+      giây: 1000,
+      phút: 60_000,
+      giờ: 3_600_000,
+      ngày: 86_400_000,
+      tuần: 7 * 86_400_000,
+      tháng: 30 * 86_400_000,
+      năm: 365 * 86_400_000,
+    };
+    const factor = unitMs[unit];
+    if (factor && Number.isFinite(amount)) {
+      return referenceNow - amount * factor;
+    }
+  }
+
+  const timeMatch = trimmed.match(/(\d{1,2}):(\d{2})/);
+  const dateMatch = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (dateMatch) {
+    const day = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]);
+    const year = Number(dateMatch[3]);
+    const hours = timeMatch ? Number(timeMatch[1]) : 0;
+    const minutes = timeMatch ? Number(timeMatch[2]) : 0;
+    const ms = new Date(year, month - 1, day, hours, minutes).getTime();
+    if (!Number.isNaN(ms)) return ms;
+  }
+
+  const isoMs = Date.parse(trimmed);
+  return Number.isNaN(isoMs) ? undefined : isoMs;
+}

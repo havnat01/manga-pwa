@@ -18,6 +18,7 @@ interface VerticalReaderProps {
   pages: PageImage[];
   proxyUrl: string;
   initialScrollPercent?: number;
+  initialPageIndex?: number;
   hasPrevChapter: boolean;
   hasNextChapter: boolean;
   onToggleOverlay: () => void;
@@ -31,6 +32,7 @@ export function VerticalReader({
   pages,
   proxyUrl,
   initialScrollPercent = 0,
+  initialPageIndex,
   hasPrevChapter,
   hasNextChapter,
   onToggleOverlay,
@@ -39,11 +41,14 @@ export function VerticalReader({
   onNextChapter,
   onBackToDetail,
 }: VerticalReaderProps) {
-  const [visibleIndex, setVisibleIndex] = useState(0);
+  const [visibleIndex, setVisibleIndex] = useState(initialPageIndex ?? 0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const restoredRef = useRef(false);
-  const visibleIndexRef = useRef(0);
+  const visibleIndexRef = useRef(initialPageIndex ?? 0);
   const latestPercentRef = useRef(initialScrollPercent);
+  const hasPendingPersistRef = useRef(false);
+  const isProgrammaticScrollRef = useRef(false);
+  const userInteractedRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
@@ -53,27 +58,101 @@ export function VerticalReader({
   useEffect(() => {
     if (restoredRef.current || pages.length === 0) return;
 
-    if (initialScrollPercent <= 2) {
+    const hasSavedPage =
+      initialPageIndex !== undefined && initialPageIndex > 0 && initialPageIndex < pages.length;
+    const shouldRestore = initialScrollPercent > 2 || hasSavedPage;
+
+    if (!shouldRestore) {
       window.scrollTo({ top: 0 });
       restoredRef.current = true;
       onProgressRef.current(0, 0, true);
       return;
     }
 
-    const timer = window.setTimeout(() => {
+    let programmaticClearTimer: number | null = null;
+    const scrollToSavedPosition = () => {
+      if (hasSavedPage) {
+        const targetEl = containerRef.current?.querySelector(
+          `[data-page-index="${initialPageIndex}"]`
+        ) as HTMLElement | null;
+        if (targetEl) {
+          isProgrammaticScrollRef.current = true;
+          if (typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({
+              behavior: 'instant' as ScrollBehavior,
+              block: 'start',
+            });
+          } else {
+            const top = targetEl.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+          }
+          if (programmaticClearTimer !== null) window.clearTimeout(programmaticClearTimer);
+          programmaticClearTimer = window.setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+          }, 60);
+          return;
+        }
+      }
+
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       if (scrollable > 0) {
+        isProgrammaticScrollRef.current = true;
         window.scrollTo({
           top: (initialScrollPercent / 100) * scrollable,
           behavior: 'instant' as ScrollBehavior,
         });
+        if (programmaticClearTimer !== null) window.clearTimeout(programmaticClearTimer);
+        programmaticClearTimer = window.setTimeout(() => {
+          isProgrammaticScrollRef.current = false;
+        }, 60);
       }
+    };
+
+    const markUserInteracted = () => {
+      userInteractedRef.current = true;
+    };
+
+    const interactionEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const evt of interactionEvents) {
+      window.addEventListener(evt, markUserInteracted, { passive: true, once: true });
+    }
+
+    let resizeObserver: ResizeObserver | null = null;
+    let settleTimer: number | null = null;
+
+    const timer = window.setTimeout(() => {
+      scrollToSavedPosition();
       restoredRef.current = true;
       latestPercentRef.current = initialScrollPercent;
-      onProgressRef.current(initialScrollPercent, visibleIndexRef.current, false);
+      const targetPage = hasSavedPage ? (initialPageIndex as number) : visibleIndexRef.current;
+      visibleIndexRef.current = targetPage;
+      onProgressRef.current(initialScrollPercent, targetPage, false);
+
+      // Keep aligned while images above the target page finish loading and expanding
+      if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+        resizeObserver = new ResizeObserver(() => {
+          if (!userInteractedRef.current) {
+            scrollToSavedPosition();
+          }
+        });
+        resizeObserver.observe(containerRef.current);
+        settleTimer = window.setTimeout(() => {
+          resizeObserver?.disconnect();
+          resizeObserver = null;
+        }, 2000);
+      }
     }, 350);
-    return () => window.clearTimeout(timer);
-  }, [pages, initialScrollPercent]);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      if (programmaticClearTimer !== null) window.clearTimeout(programmaticClearTimer);
+      resizeObserver?.disconnect();
+      for (const evt of interactionEvents) {
+        window.removeEventListener(evt, markUserInteracted);
+      }
+    };
+  }, [pages, initialScrollPercent, initialPageIndex]);
 
   // Observe visible image page index for smart preloading
   useEffect(() => {
@@ -121,6 +200,7 @@ export function VerticalReader({
       }
       // Avoid overwriting a saved scroll position during initial StrictMode/pre-restore unmount
       if (!restoredRef.current) return;
+      hasPendingPersistRef.current = false;
       const pct = readCurrentPercent();
       latestPercentRef.current = pct;
       lastPersistAt = Date.now();
@@ -128,9 +208,12 @@ export function VerticalReader({
     };
 
     const handleScroll = () => {
+      if (isProgrammaticScrollRef.current) return;
       if (window.scrollY > 0) {
         restoredRef.current = true;
       }
+      const syncPct = readCurrentPercent();
+      latestPercentRef.current = syncPct;
       if (rafId === null) {
         rafId = window.requestAnimationFrame(() => {
           rafId = null;
@@ -140,6 +223,7 @@ export function VerticalReader({
           const shouldPersistNow = now - lastPersistAt >= 500;
           if (shouldPersistNow) {
             lastPersistAt = now;
+            hasPendingPersistRef.current = false;
           }
           onProgressRef.current(pct, visibleIndexRef.current, shouldPersistNow);
         });
@@ -149,6 +233,7 @@ export function VerticalReader({
       if (persistTimer !== null) {
         window.clearTimeout(persistTimer);
       }
+      hasPendingPersistRef.current = true;
       persistTimer = window.setTimeout(flushPersist, 200);
     };
 
@@ -164,7 +249,16 @@ export function VerticalReader({
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      flushPersist();
+      if (persistTimer !== null) {
+        window.clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      // On unmount, the reader DOM may already be detached (scrollHeight=0), so never
+      // recompute percent from DOM here—flush the last valid scroll percent if pending.
+      if (restoredRef.current && hasPendingPersistRef.current) {
+        hasPendingPersistRef.current = false;
+        onProgressRef.current(latestPercentRef.current, visibleIndexRef.current, true);
+      }
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('pagehide', flushPersist);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -189,7 +283,12 @@ export function VerticalReader({
             referer={page.referer}
             alreadyProxied={page.alreadyProxied}
             proxyUrl={proxyUrl}
-            loading={index < 3 ? 'eager' : 'lazy'}
+            loading={
+              index < 3 ||
+              (initialPageIndex !== undefined && Math.abs(index - initialPageIndex) <= 3)
+                ? 'eager'
+                : 'lazy'
+            }
             className="w-full h-auto block"
           />
         </div>

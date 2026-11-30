@@ -1,4 +1,10 @@
-import { db, type BookmarkRecord, type HistoryRecord, type UserSettings } from './db';
+import {
+  db,
+  DEFAULT_SETTINGS,
+  type BookmarkRecord,
+  type HistoryRecord,
+  type UserSettings,
+} from './db';
 
 export interface BackupPayload {
   version: 1;
@@ -48,7 +54,11 @@ export async function importBackupJson(rawJson: string): Promise<{
         key: 'user-settings',
         proxyUrl: parsed.settings.proxyUrl ?? existing?.proxyUrl ?? '',
         sourceBaseUrl:
-          parsed.settings.sourceBaseUrl ?? existing?.sourceBaseUrl ?? 'https://truyenqqko.com',
+          parsed.settings.sourceBaseUrl ?? existing?.sourceBaseUrl ?? DEFAULT_SETTINGS.sourceBaseUrl,
+        skipFirstAndLastPage:
+          parsed.settings.skipFirstAndLastPage ??
+          existing?.skipFirstAndLastPage ??
+          DEFAULT_SETTINGS.skipFirstAndLastPage,
       });
     }
   });
