@@ -6,8 +6,8 @@ compatibility_date = "2025-04-01"
 # Danh sách domain được phép proxy cho TruyenQQ (kể cả khi đổi đuôi tên miền) và các CDN ảnh liên quan.
 ALLOWED_HOSTS = "truyenqq*.com,truyenqq*.net,truyenqq*.vn,truyenqq*.org,.hinhhinh.com,.truyenvua.com,.tintruyen.net,.tintruyen.com,.hinhtruyen.com,.mangaqq.net,.mangaqq.com,.cdnqq.xyz,.trangshop.net,.photruyen.com,.qqtaku.com"
 
-# Cho phép các origin frontend gọi proxy (thêm domain Cloudflare Pages của bạn khi deploy)
-ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+# Cho phép các origin frontend gọi proxy (Vercel production + local dev)
+ALLOWED_ORIGINS = "https://manga-pwa-umber.vercel.app,https://manga-pwa-minh-vus-projects-747d973a.vercel.app,https://manga-pwa-git-main-minh-vus-projects-747d973a.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
 
 # Bật true để tiện test trên điện thoại qua mạng Wi-Fi nội bộ (192.168.x.x / 10.x.x.x).
 # Khi deploy public, nên đặt false và điền đúng domain frontend vào ALLOWED_ORIGINS.
