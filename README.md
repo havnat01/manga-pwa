@@ -46,7 +46,7 @@ Web App đọc truyện tranh từ **TruyenQQ** **không quảng cáo**, giao di
 
 ### Bước 2: Kết nối GitHub với Vercel để tự động deploy
 1. Truy cập [vercel.com/new](https://vercel.com/new) và chọn **Import** repository GitHub vừa tạo.
-2. Vercel sẽ tự đọc cấu hình từ [vercel.json](file:///Users/vungocminh/Code/manga-pwa/vercel.json) (`buildCommand: npm run build -w apps/web`, `outputDirectory: apps/web/dist`, `regions: ["sin1"]`, `/api/*` functions). Bạn **không cần điền biến môi trường** nào cả.
+2. **Quan trọng**: Giữ nguyên **Root Directory** ở gốc repo (`./` hoặc để trống, **không** chọn `apps/web`) và giữ **Build & Development Settings** ở mặc định (không bật Override) để Vercel đọc trực tiếp [vercel.json](file:///Users/vungocminh/Code/manga-pwa/vercel.json) (`buildCommand: npm --prefix apps/web run build`, `outputDirectory: apps/web/dist`, `regions: ["sin1"]`, `/api/*` functions). Bạn **không cần điền biến môi trường** nào cả.
 3. Bấm **Deploy**.
 4. Từ sau trở đi, mỗi khi bạn `git push` thay đổi mới lên nhánh `main` trên GitHub, Vercel sẽ tự động build lại và cập nhật bản web mới.
 

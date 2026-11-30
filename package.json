@@ -6,12 +6,12 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -n proxy,web -c cyan,magenta \"npm run dev -w apps/proxy\" \"npm run dev -w apps/web\"",
-    "dev:web": "npm run dev -w apps/web",
-    "dev:proxy": "npm run dev -w apps/proxy",
-    "build": "npm run build -w apps/web && npm run typecheck -w apps/proxy",
-    "test": "npm run test -w apps/proxy && npm run test -w apps/web",
-    "typecheck": "npm run typecheck -w apps/proxy && npm run typecheck -w apps/web && tsc -p api/tsconfig.json --noEmit"
+    "dev": "concurrently -n proxy,web -c cyan,magenta \"npm --prefix apps/proxy run dev\" \"npm --prefix apps/web run dev\"",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:proxy": "npm --prefix apps/proxy run dev",
+    "build": "npm --prefix apps/web run build && npm --prefix apps/proxy run typecheck",
+    "test": "npm --prefix apps/proxy run test && npm --prefix apps/web run test",
+    "typecheck": "npm --prefix apps/proxy run typecheck && npm --prefix apps/web run typecheck && tsc -p api/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
