@@ -1,4 +1,5 @@
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, BookMarked, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { ChapterInfo } from '../../sources/types';
 
 interface ReaderOverlayProps {
@@ -6,7 +7,7 @@ interface ReaderOverlayProps {
   comicTitle: string;
   chapters: ChapterInfo[];
   currentChapterId: string;
-  progressLabel: string;
+  progressPercent: number;
   hasPrevChapter: boolean;
   hasNextChapter: boolean;
   onBack: () => void;
@@ -20,7 +21,7 @@ export function ReaderOverlay({
   comicTitle,
   chapters,
   currentChapterId,
-  progressLabel,
+  progressPercent,
   hasPrevChapter,
   hasNextChapter,
   onBack,
@@ -28,6 +29,8 @@ export function ReaderOverlay({
   onPrevChapter,
   onNextChapter,
 }: ReaderOverlayProps) {
+  const clampedProgress = Math.min(100, Math.max(0, progressPercent));
+
   return (
     <>
       {/* Top Immersion Header */}
@@ -63,12 +66,36 @@ export function ReaderOverlay({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300 shrink-0 px-2">
-            <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-            <span>{progressLabel}</span>
-          </div>
+          <Link
+            to="/library"
+            aria-label="Về tủ truyện"
+            title="Về tủ truyện"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-200 hover:bg-zinc-800 active:bg-zinc-700 shrink-0"
+          >
+            <BookMarked className="w-4 h-4 text-indigo-400" />
+            <span className="hidden sm:inline">Tủ truyện</span>
+          </Link>
         </div>
       </header>
+
+      {/* Full-width Chapter Progress Bar (under header when visible, pinned at top when hidden) */}
+      <div
+        role="progressbar"
+        aria-label="Tiến độ đọc chương"
+        aria-valuenow={clampedProgress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={`fixed inset-x-0 z-50 h-[3px] bg-zinc-800/70 pointer-events-none transition-all duration-200 ${
+          visible
+            ? 'top-[calc(3.5rem+env(safe-area-inset-top,0px))]'
+            : 'top-[env(safe-area-inset-top,0px)]'
+        }`}
+      >
+        <div
+          className="h-full bg-indigo-500 transition-[width] duration-150"
+          style={{ width: `${clampedProgress}%` }}
+        />
+      </div>
 
       {/* Bottom Thumb-Friendly Control Bar */}
       <footer
@@ -86,11 +113,6 @@ export function ReaderOverlay({
             <ChevronLeft className="w-4 h-4" />
             <span>Chap trước</span>
           </button>
-
-          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-            <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-            <span>{progressLabel}</span>
-          </div>
 
           <button
             type="button"

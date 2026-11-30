@@ -250,11 +250,30 @@ export function LibraryPage() {
                           )}
                         </div>
 
-                        <p className="text-xs text-indigo-300 truncate">
-                          {hist
-                            ? `Đọc gần nhất: ${hist.chapterTitle} (${hist.scrollPercent}%)`
-                            : 'Đọc gần nhất: Chưa đọc'}
-                        </p>
+                        <div className="space-y-1">
+                          <p className="text-xs text-indigo-300 truncate">
+                            {hist
+                              ? `Đọc gần nhất: ${hist.chapterTitle}`
+                              : 'Đọc gần nhất: Chưa đọc'}
+                          </p>
+                          {hist && (
+                            <div
+                              role="progressbar"
+                              aria-label={`Tiến độ đọc ${hist.chapterTitle}`}
+                              aria-valuenow={Math.min(100, Math.max(0, hist.scrollPercent))}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden"
+                            >
+                              <div
+                                className="h-full rounded-full bg-indigo-500 transition-[width] duration-150"
+                                style={{
+                                  width: `${Math.min(100, Math.max(0, hist.scrollPercent))}%`,
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
 
                         {bm.latestChapterTitle && (
                           <p
@@ -346,9 +365,26 @@ export function LibraryPage() {
                         >
                           {item.title}
                         </Link>
-                        <p className="text-xs text-indigo-300 mt-0.5 truncate">
-                          {item.chapterTitle} ({item.scrollPercent}%)
-                        </p>
+                        <div className="mt-1 space-y-1">
+                          <p className="text-xs text-indigo-300 truncate">
+                            {item.chapterTitle}
+                          </p>
+                          <div
+                            role="progressbar"
+                            aria-label={`Tiến độ đọc ${item.chapterTitle}`}
+                            aria-valuenow={Math.min(100, Math.max(0, item.scrollPercent))}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden"
+                          >
+                            <div
+                              className="h-full rounded-full bg-indigo-500 transition-[width] duration-150"
+                              style={{
+                                width: `${Math.min(100, Math.max(0, item.scrollPercent))}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 mt-2">

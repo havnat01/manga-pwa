@@ -23,7 +23,7 @@ export function ReadPage() {
   const [error, setError] = useState<string | null>(null);
   const [initialScrollPercent, setInitialScrollPercent] = useState(0);
   const [initialPageIndex, setInitialPageIndex] = useState<number | undefined>(undefined);
-  const [progressLabel, setProgressLabel] = useState('0%');
+  const [progressPercent, setProgressPercent] = useState(0);
 
   const loadedComicRef = useRef<string>('');
   const detailRef = useRef<ComicDetail | null>(null);
@@ -84,11 +84,11 @@ export function ReadPage() {
         if (hist && hist.chapterId === chapterId) {
           setInitialScrollPercent(hist.scrollPercent);
           setInitialPageIndex(hist.pageIndex);
-          setProgressLabel(`${hist.scrollPercent}%`);
+          setProgressPercent(hist.scrollPercent);
         } else {
           setInitialScrollPercent(0);
           setInitialPageIndex(undefined);
-          setProgressLabel('0%');
+          setProgressPercent(0);
         }
       } catch (err) {
         if (!active || controller.signal.aborted) return;
@@ -140,7 +140,7 @@ export function ReadPage() {
 
   const handleProgress = useCallback(
     (scrollPercent: number, pageIndex: number, persist: boolean) => {
-      setProgressLabel(`${scrollPercent}%`);
+      setProgressPercent(scrollPercent);
       const currentDetail = detailRef.current;
       if (!persist || !comicId || !chapterId) return;
 
@@ -171,7 +171,7 @@ export function ReadPage() {
             : [{ id: chapterId, title: 'Chương hiện tại', url: chapterId }]
         }
         currentChapterId={chapterId}
-        progressLabel={progressLabel}
+        progressPercent={progressPercent}
         hasPrevChapter={Boolean(prevChapter)}
         hasNextChapter={Boolean(nextChapter)}
         onBack={goBackToDetail}

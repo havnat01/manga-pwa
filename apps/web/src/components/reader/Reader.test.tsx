@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SafeImage } from '../SafeImage';
+import { ReaderOverlay } from './ReaderOverlay';
 import { calculateScrollPercent, VerticalReader } from './VerticalReader';
 
 // jsdom does not implement IntersectionObserver by default
@@ -234,5 +236,31 @@ describe('Reader & SafeImage components', () => {
 
     unmount();
     vi.useRealTimers();
+  });
+
+  it('provides a direct link back to library and progressbar without % text in ReaderOverlay', () => {
+    render(
+      <MemoryRouter>
+        <ReaderOverlay
+          visible={true}
+          comicTitle="Test Comic"
+          chapters={[{ id: 'c1', title: 'Chap 1', url: 'c1' }]}
+          currentChapterId="c1"
+          progressPercent={40}
+          hasPrevChapter={false}
+          hasNextChapter={false}
+          onBack={() => {}}
+          onSelectChapter={() => {}}
+          onPrevChapter={() => {}}
+          onNextChapter={() => {}}
+        />
+      </MemoryRouter>
+    );
+
+    const libraryLink = screen.getByRole('link', { name: 'Về tủ truyện' });
+    expect(libraryLink).toHaveAttribute('href', '/library');
+    const progressbar = screen.getByRole('progressbar', { name: 'Tiến độ đọc chương' });
+    expect(progressbar).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.queryByText('40%')).not.toBeInTheDocument();
   });
 });

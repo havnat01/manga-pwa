@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   BookOpen,
+  ChevronUp,
   Clock,
   Flame,
   Heart,
@@ -35,6 +36,7 @@ export const exploreSessionCache = new Map<
 >();
 
 const VALID_CATEGORIES = new Set<ExploreCategory>(CATEGORY_TABS.map((t) => t.id));
+const EXPLORE_LAST_TAB_KEY = 'mangaflow:explore-last-tab';
 
 function parseCategory(raw: string | null): ExploreCategory {
   if (raw && VALID_CATEGORIES.has(raw as ExploreCategory)) {
@@ -43,10 +45,27 @@ function parseCategory(raw: string | null): ExploreCategory {
   return 'latest';
 }
 
+function getSavedCategory(): ExploreCategory {
+  try {
+    return parseCategory(window.localStorage.getItem(EXPLORE_LAST_TAB_KEY));
+  } catch {
+    return 'latest';
+  }
+}
+
+function saveCategory(category: ExploreCategory): void {
+  try {
+    window.localStorage.setItem(EXPLORE_LAST_TAB_KEY, category);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 export function ExplorePage() {
   const { settings, settingsLoaded } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
-  const category = parseCategory(searchParams.get('tab'));
+  const tabParam = searchParams.get('tab');
+  const category = tabParam ? parseCategory(tabParam) : getSavedCategory();
   const cacheKey = `${category}::${settings.sourceBaseUrl}::${settings.proxyUrl}`;
   const cached = exploreSessionCache.get(cacheKey);
 
@@ -56,6 +75,7 @@ export function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(cached?.hasMore ?? true);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
@@ -157,38 +177,18 @@ export function ExplorePage() {
   }, [settingsLoaded, category, cacheKey, abortInFlight, loadPage]);
 
   const showRank = category === 'top-week' || category === 'top-month';
+  const activeTab = CATEGORY_TABS.find((t) => t.id === category) ?? CATEGORY_TABS[0];
+  const ActiveIcon = activeTab.icon;
 
   return (
     <div className="space-y-4">
-      {/* Category Tabs + Refresh */}
+      {/* Compact Header + Refresh */}
       <div className="flex items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="Danh mục truyện"
-          className="flex items-center gap-1 rounded-xl bg-zinc-900 p-1 border border-zinc-800/90 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-w-0 flex-1 sm:flex-initial"
-        >
-          {CATEGORY_TABS.map(({ id, label, icon: Icon }) => {
-            const active = category === id;
-            return (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => {
-                  setSearchParams(id === 'latest' ? {} : { tab: id });
-                }}
-                className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 min-w-0">
+          <ActiveIcon className="w-5 h-5 text-indigo-400 shrink-0" />
+          <h1 className="text-base sm:text-lg font-bold text-zinc-100 truncate">
+            {activeTab.label}
+          </h1>
         </div>
 
         <button
@@ -202,7 +202,67 @@ export function ExplorePage() {
           className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Làm mới</span>
+          <span>Làm mới</span>
+        </button>
+      </div>
+
+      {/* Floating Category Buttons */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/45 backdrop-blur-[1px]"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 z-30 flex flex-col items-end gap-2">
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="Danh mục truyện"
+            className="flex flex-col items-end gap-2"
+          >
+            {CATEGORY_TABS.map(({ id, label, icon: Icon }) => {
+              const active = category === id;
+              return (
+                <button
+                  key={id}
+                  role="menuitemradio"
+                  aria-checked={active}
+                  type="button"
+                  onClick={() => {
+                    saveCategory(id);
+                    setSearchParams(id === 'latest' ? {} : { tab: id });
+                    setMenuOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shadow-lg border backdrop-blur-md transition-all active:scale-95 ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-400/50'
+                      : 'bg-zinc-900/95 text-zinc-200 border-zinc-700/80 hover:bg-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          aria-label={`Chọn danh mục: ${activeTab.label}`}
+          onClick={() => setMenuOpen((prev) => !prev)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-950/60 border border-indigo-400/30 active:scale-95 transition-all"
+        >
+          <ActiveIcon className="w-4 h-4 shrink-0" />
+          <span>{activeTab.label}</span>
+          <ChevronUp
+            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+              menuOpen ? 'rotate-180' : ''
+            }`}
+          />
         </button>
       </div>
 

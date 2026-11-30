@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appContext from '../context/AppContext';
@@ -18,7 +18,9 @@ function deferred<T>() {
 
 describe('ExplorePage race condition cancellation', () => {
   beforeEach(() => {
+    cleanup();
     exploreSessionCache.clear();
+    window.localStorage.removeItem('mangaflow:explore-last-tab');
     vi.restoreAllMocks();
     vi.spyOn(appContext, 'useApp').mockReturnValue({
       settings: {
@@ -50,8 +52,9 @@ describe('ExplorePage race condition cancellation', () => {
       </MemoryRouter>
     );
 
-    // 1. User immediately switches to "Top Tháng" while "Mới cập nhật" is still pending
-    fireEvent.click(screen.getByRole('tab', { name: 'Top Tháng' }));
+    // 1. User immediately opens floating menu and switches to "Top Tháng" while "Mới cập nhật" is still pending
+    fireEvent.click(screen.getByRole('button', { name: /Chọn danh mục:/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Top Tháng' }));
 
     expect(receivedSignals.latest?.aborted).toBe(true);
     expect(receivedSignals['top-month']?.aborted).toBe(false);
@@ -85,5 +88,35 @@ describe('ExplorePage race condition cancellation', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByText('Truyện Top Tháng')).toBeInTheDocument();
     expect(screen.queryByText('Truyện Mới Nhất Trễ')).not.toBeInTheDocument();
+  });
+
+  it('remembers the last opened tab when returning to Explore without query params', async () => {
+    const spy = vi.spyOn(truyenqqSource, 'getByCategory').mockResolvedValue([]);
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <ExplorePage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn danh mục:/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Manhwa' }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith('manhwa', 1, 'http://localhost:8787', expect.anything(), 'https://truyenqqko.com');
+    });
+
+    unmount();
+    spy.mockClear();
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ExplorePage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Manhwa' })).toBeInTheDocument();
+      expect(spy).toHaveBeenCalledWith('manhwa', 1, 'http://localhost:8787', expect.anything(), 'https://truyenqqko.com');
+    });
   });
 });
