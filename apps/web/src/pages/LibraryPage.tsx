@@ -20,6 +20,29 @@ import { truyenqqSource } from '../sources/truyenqq';
 
 const AUTO_CHECK_STALE_MS = 10 * 60 * 1000;
 
+function renderReadStatusBadge(scrollPercent: number) {
+  const pct = Math.min(100, Math.max(0, Math.round(scrollPercent)));
+  if (pct >= 95) {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300 shrink-0">
+        Đã đọc xong
+      </span>
+    );
+  }
+  if (pct > 0) {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-[10px] font-semibold text-indigo-300 shrink-0">
+        {pct}%
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700/80 text-[10px] font-medium text-zinc-400 shrink-0">
+      Mới mở
+    </span>
+  );
+}
+
 export function LibraryPage() {
   const { settings, settingsLoaded } = useApp();
   const [tab, setTab] = useState<'bookmarks' | 'history'>('bookmarks');
@@ -255,29 +278,13 @@ export function LibraryPage() {
                           )}
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <p className="text-xs text-indigo-300 truncate">
                             {hist
                               ? `Đọc gần nhất: ${hist.chapterTitle}`
                               : 'Đọc gần nhất: Chưa đọc'}
                           </p>
-                          {hist && (
-                            <div
-                              role="progressbar"
-                              aria-label={`Tiến độ đọc ${hist.chapterTitle}`}
-                              aria-valuenow={Math.min(100, Math.max(0, hist.scrollPercent))}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden"
-                            >
-                              <div
-                                className="h-full rounded-full bg-indigo-500 transition-[width] duration-150"
-                                style={{
-                                  width: `${Math.min(100, Math.max(0, hist.scrollPercent))}%`,
-                                }}
-                              />
-                            </div>
-                          )}
+                          {hist && renderReadStatusBadge(hist.scrollPercent)}
                         </div>
 
                         {bm.latestChapterTitle && (() => {
@@ -375,25 +382,11 @@ export function LibraryPage() {
                         >
                           {item.title}
                         </Link>
-                        <div className="mt-1 space-y-1">
+                        <div className="mt-1 flex items-center gap-1.5 min-w-0">
                           <p className="text-xs text-indigo-300 truncate">
                             {item.chapterTitle}
                           </p>
-                          <div
-                            role="progressbar"
-                            aria-label={`Tiến độ đọc ${item.chapterTitle}`}
-                            aria-valuenow={Math.min(100, Math.max(0, item.scrollPercent))}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden"
-                          >
-                            <div
-                              className="h-full rounded-full bg-indigo-500 transition-[width] duration-150"
-                              style={{
-                                width: `${Math.min(100, Math.max(0, item.scrollPercent))}%`,
-                              }}
-                            />
-                          </div>
+                          {renderReadStatusBadge(item.scrollPercent)}
                         </div>
                       </div>
 

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePreloadImages } from '../../hooks/usePreloadImages';
 import type { PageImage } from '../../sources/types';
 import { SafeImage } from '../SafeImage';
@@ -12,6 +12,56 @@ export function calculateScrollPercent(
   const scrollable = scrollHeight - innerHeight;
   if (scrollable <= 0) return 0;
   return Math.min(100, Math.max(0, Math.round((scrollY / scrollable) * 100)));
+}
+
+export function calculatePageProgressPercent(
+  container: HTMLElement | null,
+  pageCount: number,
+  scrollY: number,
+  scrollHeight: number,
+  innerHeight: number
+): number {
+  if (pageCount <= 0 || scrollY <= 0) return 0;
+  const scrollable = scrollHeight - innerHeight;
+  if (scrollable <= 0) return 0;
+  if (scrollY >= scrollable - 4) return 100;
+
+  if (!container) {
+    return calculateScrollPercent(scrollY, scrollHeight, innerHeight);
+  }
+
+  const nodes = container.querySelectorAll<HTMLElement>('[data-page-index]');
+  if (nodes.length === 0) {
+    return calculateScrollPercent(scrollY, scrollHeight, innerHeight);
+  }
+
+  const anchorY = innerHeight * 0.35;
+  let activeNode: HTMLElement | null = null;
+  let hasLayout = false;
+
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (rect.height > 0) hasLayout = true;
+    if (rect.top <= anchorY) {
+      activeNode = node;
+    } else if (hasLayout) {
+      break;
+    }
+  }
+
+  if (!hasLayout) {
+    return calculateScrollPercent(scrollY, scrollHeight, innerHeight);
+  }
+
+  const target = activeNode ?? nodes[0];
+  const rect = target.getBoundingClientRect();
+  const idx = Number(target.dataset.pageIndex ?? '0');
+  const inPage =
+    rect.height > 0
+      ? Math.min(1, Math.max(0, (anchorY - rect.top) / rect.height))
+      : 0;
+
+  return Math.min(100, Math.max(0, Math.round(((idx + inPage) / pageCount) * 100)));
 }
 
 interface VerticalReaderProps {
@@ -49,8 +99,18 @@ export function VerticalReader({
   const hasPendingPersistRef = useRef(false);
   const isProgrammaticScrollRef = useRef(false);
   const userInteractedRef = useRef(false);
+  const isUnmountingRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
+
+  // Mark unmounting synchronously before React detaches DOM nodes, so any
+  // browser scroll-clamp event during route change cannot overwrite saved progress.
+  useLayoutEffect(() => {
+    isUnmountingRef.current = false;
+    return () => {
+      isUnmountingRef.current = true;
+    };
+  }, []);
 
   usePreloadImages(pages, visibleIndex, proxyUrl, 3);
 
@@ -187,7 +247,9 @@ export function VerticalReader({
     let lastPersistAt = 0;
 
     const readCurrentPercent = () =>
-      calculateScrollPercent(
+      calculatePageProgressPercent(
+        containerRef.current,
+        pages.length,
         window.scrollY,
         document.documentElement.scrollHeight,
         window.innerHeight
@@ -208,10 +270,18 @@ export function VerticalReader({
     };
 
     const handleScroll = () => {
-      if (isProgrammaticScrollRef.current) return;
+      if (
+        isUnmountingRef.current ||
+        isProgrammaticScrollRef.current ||
+        !containerRef.current?.isConnected
+      ) {
+        return;
+      }
       if (window.scrollY > 0) {
         restoredRef.current = true;
       }
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable <= 0) return;
       const syncPct = readCurrentPercent();
       latestPercentRef.current = syncPct;
       if (rafId === null) {
@@ -263,7 +333,7 @@ export function VerticalReader({
       window.removeEventListener('pagehide', flushPersist);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [pages.length]);
 
   return (
     <div

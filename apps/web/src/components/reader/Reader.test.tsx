@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SafeImage } from '../SafeImage';
 import { ReaderOverlay } from './ReaderOverlay';
-import { calculateScrollPercent, VerticalReader } from './VerticalReader';
+import {
+  calculatePageProgressPercent,
+  calculateScrollPercent,
+  VerticalReader,
+} from './VerticalReader';
 
 // jsdom does not implement IntersectionObserver by default
 class MockIntersectionObserver {
@@ -262,5 +266,83 @@ describe('Reader & SafeImage components', () => {
     const progressbar = screen.getByRole('progressbar', { name: 'Tiến độ đọc chương' });
     expect(progressbar).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByText('40%')).not.toBeInTheDocument();
+  });
+
+  it('keeps 100% progress even if browser fires scroll-to-0 clamp before unmount finishes', () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 2000,
+    });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 });
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
+    const { unmount } = render(
+      <VerticalReader
+        pages={[
+          { index: 0, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+          { index: 1, url: 'data:image/svg+xml;utf8,<svg/>', alreadyProxied: true },
+        ]}
+        proxyUrl=""
+        hasPrevChapter={false}
+        hasNextChapter={false}
+        onToggleOverlay={() => {}}
+        onProgress={onProgress}
+        onPrevChapter={() => {}}
+        onNextChapter={() => {}}
+        onBackToDetail={() => {}}
+      />
+    );
+
+    // User scrolls to 100% (1200 / 1200)
+    window.scrollY = 1200;
+    fireEvent.scroll(window);
+    vi.advanceTimersByTime(250);
+    expect(onProgress).toHaveBeenLastCalledWith(100, 0, true);
+
+    onProgress.mockClear();
+
+    // Simulate browser clamping scrollY to 0 when container shrinks before unmount
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 500,
+    });
+    window.scrollY = 0;
+    fireEvent.scroll(window);
+    unmount();
+
+    expect(onProgress).not.toHaveBeenCalledWith(0, expect.anything(), true);
+    vi.useRealTimers();
+  });
+
+  it('keeps progress stable when lazy-loaded pages below expand scrollHeight', () => {
+    const container = document.createElement('div');
+    const makePage = (idx: number, top: number, height: number) => {
+      const el = document.createElement('div');
+      el.dataset.pageIndex = String(idx);
+      el.getBoundingClientRect = () =>
+        ({ top, height, bottom: top + height, left: 0, right: 800, width: 800 } as DOMRect);
+      return el;
+    };
+
+    // 4 pages, user is halfway through page 1 (index 1, 0-based)
+    container.append(
+      makePage(0, -1000, 1000),
+      makePage(1, -220, 1000),
+      makePage(2, 780, 160), // unloaded lazy placeholder
+      makePage(3, 940, 160)  // unloaded lazy placeholder
+    );
+
+    const beforeLazyExpand = calculatePageProgressPercent(container, 4, 1220, 2320, 800);
+
+    // Pages 2 & 3 below finish lazy loading and expand scrollHeight from 2320 -> 5000
+    // Page 1 in viewport stays at the same position
+    const afterLazyExpand = calculatePageProgressPercent(container, 4, 1220, 5000, 800);
+
+    expect(beforeLazyExpand).toBe(afterLazyExpand);
+    expect(beforeLazyExpand).toBeGreaterThan(25);
+    expect(beforeLazyExpand).toBeLessThan(50);
   });
 });
