@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ComicCard } from '../components/ComicCard';
 import { useApp } from '../context/AppContext';
+import { getBookmarkedKeys, makeComicKey, toggleBookmark } from '../services/db';
 import { isAbortError } from '../services/fetcher';
 import { truyenqqSource } from '../sources/truyenqq';
 import type { ComicSummary, ExploreCategory } from '../sources/types';
@@ -76,6 +77,39 @@ export function ExplorePage() {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(cached?.hasMore ?? true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bookmarkedKeys, setBookmarkedKeys] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    let active = true;
+    void getBookmarkedKeys().then((keys) => {
+      if (active) setBookmarkedKeys(keys);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleBookmark = useCallback(async (comic: ComicSummary) => {
+    const key = makeComicKey(comic.id, comic.sourceId);
+    const added = await toggleBookmark({
+      sourceId: comic.sourceId,
+      comicId: comic.id,
+      title: comic.title,
+      url: comic.url,
+      coverUrl: comic.coverUrl,
+      coverReferer: comic.coverReferer,
+      latestChapterTitle: comic.latestChapter,
+    });
+    setBookmarkedKeys((prev) => {
+      const next = new Set(prev);
+      if (added) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
+      return next;
+    });
+  }, []);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
@@ -317,13 +351,18 @@ export function ExplorePage() {
       {items.length > 0 && (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
-            {items.map((comic, idx) => (
-              <ComicCard
-                key={`${comic.sourceId}:${comic.id}`}
-                comic={comic}
-                rank={showRank ? idx + 1 : undefined}
-              />
-            ))}
+            {items.map((comic, idx) => {
+              const key = makeComicKey(comic.id, comic.sourceId);
+              return (
+                <ComicCard
+                  key={key}
+                  comic={comic}
+                  rank={showRank ? idx + 1 : undefined}
+                  bookmarked={bookmarkedKeys.has(key)}
+                  onToggleBookmark={(target) => void handleToggleBookmark(target)}
+                />
+              );
+            })}
           </div>
 
           {hasMore && (

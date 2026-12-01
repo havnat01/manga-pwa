@@ -107,6 +107,15 @@ export async function isBookmarked(comicId: string, sourceId = TRUYENQQ_SOURCE_I
   return Boolean(await db.bookmarks.get(makeComicKey(comicId, sourceId)));
 }
 
+export async function getBookmarkedKeys(): Promise<Set<string>> {
+  try {
+    const keys = await db.bookmarks.toCollection().primaryKeys();
+    return new Set(keys);
+  } catch {
+    return new Set();
+  }
+}
+
 export async function toggleBookmark(
   record: Omit<BookmarkRecord, 'key' | 'addedAt'>
 ): Promise<boolean> {

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appContext from '../context/AppContext';
+import * as dbService from '../services/db';
 import { truyenqqSource } from '../sources/truyenqq';
 import type { ComicSummary, ExploreCategory } from '../sources/types';
 import { ExplorePage, exploreSessionCache } from './ExplorePage';
@@ -117,6 +118,66 @@ describe('ExplorePage race condition cancellation', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Manhwa' })).toBeInTheDocument();
       expect(spy).toHaveBeenCalledWith('manhwa', 1, 'http://localhost:8787', expect.anything(), 'https://truyenqqko.com');
+    });
+  });
+
+  it('shows bookmarked status and toggles quick bookmark on Explore cards', async () => {
+    vi.spyOn(dbService, 'getBookmarkedKeys').mockResolvedValue(
+      new Set(['truyenqq:comic-1'])
+    );
+    const toggleSpy = vi
+      .spyOn(dbService, 'toggleBookmark')
+      .mockResolvedValueOnce(true);
+
+    vi.spyOn(truyenqqSource, 'getByCategory').mockResolvedValue([
+      {
+        id: 'comic-1',
+        sourceId: 'truyenqq',
+        title: 'Đã Theo Dõi',
+        url: 'https://truyenqqko.com/truyen-tranh/comic-1',
+        coverUrl: 'data:image/svg+xml;utf8,<svg/>',
+        latestChapter: 'Chap 10',
+      },
+      {
+        id: 'comic-2',
+        sourceId: 'truyenqq',
+        title: 'Chưa Theo Dõi',
+        url: 'https://truyenqqko.com/truyen-tranh/comic-2',
+        coverUrl: 'data:image/svg+xml;utf8,<svg/>',
+        latestChapter: 'Chap 5',
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ExplorePage />
+      </MemoryRouter>
+    );
+
+    const btn1 = await screen.findByRole('button', {
+      name: 'Bỏ Đã Theo Dõi khỏi tủ truyện',
+    });
+    const btn2 = screen.getByRole('button', {
+      name: 'Thêm Chưa Theo Dõi vào tủ truyện',
+    });
+
+    expect(btn1).toHaveAttribute('aria-pressed', 'true');
+    expect(btn2).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(btn2);
+
+    await waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceId: 'truyenqq',
+          comicId: 'comic-2',
+          title: 'Chưa Theo Dõi',
+          latestChapterTitle: 'Chap 5',
+        })
+      );
+      expect(
+        screen.getByRole('button', { name: 'Bỏ Chưa Theo Dõi khỏi tủ truyện' })
+      ).toHaveAttribute('aria-pressed', 'true');
     });
   });
 });
