@@ -113,6 +113,7 @@ export function ExplorePage() {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const abortInFlight = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -156,7 +157,11 @@ export function ExplorePage() {
 
         const nextHasMore = list.length >= 12;
         setItems((prev) => {
-          const nextItems = append ? [...prev, ...list] : list;
+          let nextItems = list;
+          if (append) {
+            const seen = new Set(prev.map((c) => c.id));
+            nextItems = [...prev, ...list.filter((c) => !seen.has(c.id))];
+          }
           exploreSessionCache.set(targetCacheKey, {
             items: nextItems,
             page: targetPage,
@@ -209,6 +214,38 @@ export function ExplorePage() {
       abortInFlight();
     };
   }, [settingsLoaded, category, cacheKey, abortInFlight, loadPage]);
+
+  // Infinite scroll: automatically load next page when sentinel enters viewport
+  useEffect(() => {
+    if (
+      typeof IntersectionObserver === 'undefined' ||
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      Boolean(error) ||
+      items.length === 0
+    ) {
+      return;
+    }
+
+    const node = loadMoreRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect();
+          const next = page + 1;
+          setPage(next);
+          void loadPage(category, cacheKey, next, true);
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, error, items.length, page, category, cacheKey, loadPage]);
 
   const showRank = category === 'top-week' || category === 'top-month';
   const activeTab = CATEGORY_TABS.find((t) => t.id === category) ?? CATEGORY_TABS[0];
@@ -366,19 +403,13 @@ export function ExplorePage() {
           </div>
 
           {hasMore && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  void loadPage(category, cacheKey, next, true);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 text-sm font-medium text-zinc-100 hover:bg-zinc-800 disabled:opacity-50 active:scale-95 transition-all"
-              >
-                {loadingMore ? 'Đang tải...' : 'Tải thêm truyện'}
-              </button>
+            <div ref={loadMoreRef} className="py-4 flex justify-center min-h-[40px]">
+              {loadingMore && (
+                <div className="inline-flex items-center gap-2 text-xs text-zinc-400">
+                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
+                  <span>Đang tải thêm truyện...</span>
+                </div>
+              )}
             </div>
           )}
         </>

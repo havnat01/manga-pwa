@@ -45,3 +45,12 @@ export interface PageImage {
   referer?: string;
   alreadyProxied?: boolean;
 }
+
+export interface AdvancedSearchParams {
+  includeGenres: string[];
+  excludeGenres: string[];
+  country: string;
+  status: string;
+  minChapter: string;
+  sort: string;
+}

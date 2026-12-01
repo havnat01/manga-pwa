@@ -180,4 +180,67 @@ describe('ExplorePage race condition cancellation', () => {
       ).toHaveAttribute('aria-pressed', 'true');
     });
   });
+
+  it('automatically loads next page when scrolling to bottom sentinel', async () => {
+    const triggerObserve: {
+      fn?: (entries: Array<{ isIntersecting: boolean }>) => void;
+    } = {};
+    const originalIO = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class {
+      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        triggerObserve.fn = cb;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof IntersectionObserver;
+
+    try {
+      const page1Items: ComicSummary[] = Array.from({ length: 12 }, (_, i) => ({
+        id: `p1-${i}`,
+        sourceId: 'truyenqq',
+        title: `Truyện Trang 1 #${i}`,
+        url: `https://truyenqqko.com/truyen-tranh/p1-${i}`,
+        coverUrl: 'data:image/svg+xml;utf8,<svg/>',
+      }));
+      const page2Items: ComicSummary[] = [
+        {
+          id: 'p2-0',
+          sourceId: 'truyenqq',
+          title: 'Truyện Trang 2',
+          url: 'https://truyenqqko.com/truyen-tranh/p2-0',
+          coverUrl: 'data:image/svg+xml;utf8,<svg/>',
+        },
+      ];
+
+      const spy = vi
+        .spyOn(truyenqqSource, 'getByCategory')
+        .mockResolvedValueOnce(page1Items)
+        .mockResolvedValueOnce(page2Items);
+
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <ExplorePage />
+        </MemoryRouter>
+      );
+
+      await screen.findByText('Truyện Trang 1 #0');
+      expect(screen.queryByRole('button', { name: 'Tải thêm truyện' })).not.toBeInTheDocument();
+
+      triggerObserve.fn?.([{ isIntersecting: true }]);
+
+      await waitFor(() => {
+        expect(spy).toHaveBeenCalledWith(
+          'latest',
+          2,
+          'http://localhost:8787',
+          expect.anything(),
+          'https://truyenqqko.com'
+        );
+        expect(screen.getByText('Truyện Trang 2')).toBeInTheDocument();
+      });
+    } finally {
+      globalThis.IntersectionObserver = originalIO;
+    }
+  });
 });

@@ -9,6 +9,7 @@ import {
   truyenqqSource,
 } from '../sources/truyenqq';
 import { exploreSessionCache } from './ExplorePage';
+import { searchSessionCache } from './SearchPage';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useApp();
@@ -43,6 +44,7 @@ export function SettingsPage() {
       await updateSettings({ sourceBaseUrl: normalized });
       setDomainInput(normalized);
       exploreSessionCache.clear();
+      searchSessionCache.clear();
       setDomainStatus({ ok: true, message: `Đã lưu domain: ${normalized}` });
     } catch (err) {
       setDomainStatus({ ok: false, message: (err as Error).message });
@@ -53,6 +55,7 @@ export function SettingsPage() {
     setDomainInput(TRUYENQQ_BASE_URL);
     await updateSettings({ sourceBaseUrl: TRUYENQQ_BASE_URL });
     exploreSessionCache.clear();
+    searchSessionCache.clear();
     setDomainStatus({ ok: true, message: `Đã đặt lại mặc định: ${TRUYENQQ_BASE_URL}` });
   };
 
@@ -102,6 +105,7 @@ export function SettingsPage() {
     const normalized = normalizeProxyUrl(proxyInput);
     await updateSettings({ proxyUrl: normalized });
     exploreSessionCache.clear();
+    searchSessionCache.clear();
     setProxyStatus({ ok: true, message: 'Đã lưu Proxy URL.' });
   };
 
@@ -151,6 +155,7 @@ export function SettingsPage() {
       const text = await file.text();
       const summary = await importBackupJson(text);
       exploreSessionCache.clear();
+      searchSessionCache.clear();
       setBackupMsg(
         `Đã khôi phục: ${summary.bookmarks} truyện theo dõi, ${summary.history} lịch sử đọc.`
       );

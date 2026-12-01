@@ -1,6 +1,7 @@
 import { fetchTextViaProxy, postFormViaProxy } from '../services/fetcher';
 import { cleanText, extractImageUrl, parseHtml, queryText, resolveUrl } from './html-helper';
 import type {
+  AdvancedSearchParams,
   ChapterInfo,
   ComicDetail,
   ComicSummary,
@@ -67,6 +68,121 @@ export function buildTruyenQQCategoryUrl(
     return `${cleanBase}${path}/trang-${safePage}`;
   }
   return `${cleanBase}${path}`;
+}
+
+export const TRUYENQQ_GENRES: Array<{ id: string; label: string }> = [
+  { id: '26', label: 'Action' },
+  { id: '27', label: 'Adventure' },
+  { id: '62', label: 'Anime' },
+  { id: '91', label: 'Chuyển Sinh' },
+  { id: '90', label: 'Cổ Đại' },
+  { id: '28', label: 'Comedy' },
+  { id: '60', label: 'Comic' },
+  { id: '99', label: 'Demons' },
+  { id: '100', label: 'Detective' },
+  { id: '96', label: 'Doujinshi' },
+  { id: '29', label: 'Drama' },
+  { id: '30', label: 'Fantasy' },
+  { id: '45', label: 'Gender Bender' },
+  { id: '47', label: 'Harem' },
+  { id: '51', label: 'Historical' },
+  { id: '44', label: 'Horror' },
+  { id: '468', label: 'Huyền Huyễn' },
+  { id: '85', label: 'Isekai' },
+  { id: '54', label: 'Josei' },
+  { id: '69', label: 'Mafia' },
+  { id: '58', label: 'Magic' },
+  { id: '469', label: 'Manga' },
+  { id: '35', label: 'Manhua' },
+  { id: '49', label: 'Manhwa' },
+  { id: '41', label: 'Martial Arts' },
+  { id: '101', label: 'Military' },
+  { id: '39', label: 'Mystery' },
+  { id: '87', label: 'Ngôn Tình' },
+  { id: '95', label: 'One shot' },
+  { id: '40', label: 'Psychological' },
+  { id: '36', label: 'Romance' },
+  { id: '37', label: 'School Life' },
+  { id: '43', label: 'Sci-fi' },
+  { id: '42', label: 'Seinen' },
+  { id: '38', label: 'Shoujo' },
+  { id: '98', label: 'Shoujo Ai' },
+  { id: '31', label: 'Shounen' },
+  { id: '86', label: 'Shounen Ai' },
+  { id: '46', label: 'Slice of life' },
+  { id: '57', label: 'Sports' },
+  { id: '32', label: 'Supernatural' },
+  { id: '52', label: 'Tragedy' },
+  { id: '82', label: 'Trọng Sinh' },
+  { id: '92', label: 'Truyện Màu' },
+  { id: '55', label: 'Webtoon' },
+  { id: '88', label: 'Xuyên Không' },
+];
+
+export const TRUYENQQ_COUNTRIES = [
+  { value: '0', label: 'Tất cả' },
+  { value: '1', label: 'Trung Quốc' },
+  { value: '2', label: 'Việt Nam' },
+  { value: '3', label: 'Hàn Quốc' },
+  { value: '4', label: 'Nhật Bản' },
+  { value: '5', label: 'Mỹ' },
+];
+
+export const TRUYENQQ_STATUSES = [
+  { value: '-1', label: 'Tất cả' },
+  { value: '0', label: 'Đang tiến hành' },
+  { value: '2', label: 'Hoàn thành' },
+];
+
+export const TRUYENQQ_MIN_CHAPTERS = [
+  { value: '0', label: '> 0' },
+  { value: '50', label: '>= 50' },
+  { value: '100', label: '>= 100' },
+  { value: '200', label: '>= 200' },
+  { value: '300', label: '>= 300' },
+  { value: '400', label: '>= 400' },
+  { value: '500', label: '>= 500' },
+];
+
+export const TRUYENQQ_SORTS = [
+  { value: '0', label: 'Ngày đăng giảm dần' },
+  { value: '1', label: 'Ngày đăng tăng dần' },
+  { value: '2', label: 'Ngày cập nhật giảm dần' },
+  { value: '3', label: 'Ngày cập nhật tăng dần' },
+  { value: '4', label: 'Lượt xem giảm dần' },
+  { value: '5', label: 'Lượt xem tăng dần' },
+];
+
+export const DEFAULT_ADVANCED_SEARCH_PARAMS: AdvancedSearchParams = {
+  includeGenres: [],
+  excludeGenres: [],
+  country: '0',
+  status: '-1',
+  minChapter: '0',
+  sort: '2',
+};
+
+export function buildTruyenQQAdvancedSearchUrl(
+  params: AdvancedSearchParams,
+  page = 1,
+  baseUrl = TRUYENQQ_BASE_URL
+): string {
+  const cleanBase = baseUrl.replace(/\/+$/, '') || TRUYENQQ_BASE_URL;
+  const safePage = Math.max(1, page);
+  const path =
+    safePage > 1 ? `/tim-kiem-nang-cao/trang-${safePage}` : '/tim-kiem-nang-cao';
+  const query = new URLSearchParams();
+  if (params.includeGenres.length > 0) {
+    query.set('category', params.includeGenres.join(','));
+  }
+  if (params.excludeGenres.length > 0) {
+    query.set('notcategory', params.excludeGenres.join(','));
+  }
+  query.set('country', params.country);
+  query.set('status', params.status);
+  query.set('minchapter', params.minChapter);
+  query.set('sort', params.sort);
+  return `${cleanBase}${path}?${query.toString()}`;
 }
 
 export function parseTruyenQQListHtml(html: string, baseUrl = TRUYENQQ_BASE_URL): ComicSummary[] {
@@ -261,6 +377,19 @@ export class TruyenQQSource {
       signal
     );
     return parseTruyenQQSearchHtml(html, cleanBase);
+  }
+
+  async advancedSearch(
+    params: AdvancedSearchParams,
+    page: number,
+    proxyUrl: string,
+    signal?: AbortSignal,
+    baseUrl = TRUYENQQ_BASE_URL
+  ): Promise<ComicSummary[]> {
+    const cleanBase = baseUrl.replace(/\/+$/, '') || TRUYENQQ_BASE_URL;
+    const targetUrl = buildTruyenQQAdvancedSearchUrl(params, page, cleanBase);
+    const html = await fetchTextViaProxy(targetUrl, proxyUrl, cleanBase, signal);
+    return parseTruyenQQListHtml(html, cleanBase);
   }
 
   async getComicDetail(

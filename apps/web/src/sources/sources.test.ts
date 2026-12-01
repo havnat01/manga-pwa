@@ -7,7 +7,9 @@ import {
 } from './chapters';
 import { extractImageUrl, resolveUrl } from './html-helper';
 import {
+  buildTruyenQQAdvancedSearchUrl,
   buildTruyenQQCategoryUrl,
+  DEFAULT_ADVANCED_SEARCH_PARAMS,
   normalizeSourceBaseUrl,
   parseTruyenQQChapterPagesHtml,
   parseTruyenQQDetailHtml,
@@ -228,5 +230,27 @@ describe('TruyenQQ category URLs & parsers', () => {
       new Date(2026, 10, 29, 14, 30).getTime()
     );
     expect(parseChapterUpdatedAt('')).toBeUndefined();
+  });
+
+  it('builds TruyenQQ advanced search URLs with genres, exclusions, filters, and pagination', () => {
+    expect(buildTruyenQQAdvancedSearchUrl(DEFAULT_ADVANCED_SEARCH_PARAMS, 1)).toBe(
+      'https://truyenqqko.com/tim-kiem-nang-cao?country=0&status=-1&minchapter=0&sort=2'
+    );
+    expect(
+      buildTruyenQQAdvancedSearchUrl(
+        {
+          includeGenres: ['26', '27'],
+          excludeGenres: ['44'],
+          country: '4',
+          status: '0',
+          minChapter: '50',
+          sort: '4',
+        },
+        3,
+        'https://truyenqqmoi.com/'
+      )
+    ).toBe(
+      'https://truyenqqmoi.com/tim-kiem-nang-cao/trang-3?category=26%2C27&notcategory=44&country=4&status=0&minchapter=50&sort=4'
+    );
   });
 });
