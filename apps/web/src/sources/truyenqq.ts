@@ -1,4 +1,5 @@
 import { fetchTextViaProxy, postFormViaProxy } from '../services/fetcher';
+import { formatChapterTimeAgo } from './chapters';
 import { cleanText, extractImageUrl, parseHtml, queryText, resolveUrl } from './html-helper';
 import type {
   AdvancedSearchParams,
@@ -204,6 +205,8 @@ export function parseTruyenQQListHtml(html: string, baseUrl = TRUYENQQ_BASE_URL)
       cleanText(linkEl?.getAttribute('title')) || cleanText(linkEl?.textContent) || 'Không rõ tên';
     const coverUrl = extractImageUrl(card.querySelector('.book_avatar img'), cleanBase);
     const latestChapter = cleanText(card.querySelector('.last_chapter a')?.textContent) || undefined;
+    const rawTimeAgo = cleanText(card.querySelector('.top-notice .time-ago')?.textContent) || undefined;
+    const latestChapterTime = formatChapterTimeAgo(rawTimeAgo);
 
     items.push({
       id: url,
@@ -213,6 +216,7 @@ export function parseTruyenQQListHtml(html: string, baseUrl = TRUYENQQ_BASE_URL)
       coverUrl,
       coverReferer: cleanBase,
       latestChapter,
+      latestChapterTime,
     });
   }
 

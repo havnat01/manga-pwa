@@ -14,6 +14,7 @@ export interface ComicSummary {
   coverUrl: string;
   coverReferer?: string;
   latestChapter?: string;
+  latestChapterTime?: string;
   author?: string;
 }
 

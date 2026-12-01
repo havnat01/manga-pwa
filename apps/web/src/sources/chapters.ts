@@ -121,3 +121,50 @@ export function parseChapterUpdatedAt(
   const isoMs = Date.parse(trimmed);
   return Number.isNaN(isoMs) ? undefined : isoMs;
 }
+
+/**
+ * Formats an epoch-ms timestamp into a Vietnamese relative time string
+ * such as "Vừa xong", "6 phút trước", "2 giờ trước", "1 ngày trước".
+ */
+export function formatRelativeTime(
+  timestampMs?: number,
+  referenceNow = Date.now()
+): string | undefined {
+  if (timestampMs === undefined || !Number.isFinite(timestampMs)) return undefined;
+  const diffMs = Math.max(0, referenceNow - timestampMs);
+  const seconds = Math.floor(diffMs / 1000);
+  if (seconds < 60) return 'Vừa xong';
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} phút trước`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} ngày trước`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} tháng trước`;
+
+  const years = Math.floor(days / 365);
+  return `${years} năm trước`;
+}
+
+/**
+ * Normalizes a raw chapter time string (e.g. "6 Phút Trước" or "29/11/2026")
+ * into a consistent relative time label when parseable.
+ */
+export function formatChapterTimeAgo(
+  raw?: string,
+  referenceNow = Date.now()
+): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = parseChapterUpdatedAt(trimmed, referenceNow);
+  if (parsed !== undefined) {
+    return formatRelativeTime(parsed, referenceNow);
+  }
+  return trimmed;
+}

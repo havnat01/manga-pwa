@@ -99,6 +99,7 @@ export function ExplorePage() {
       coverUrl: comic.coverUrl,
       coverReferer: comic.coverReferer,
       latestChapterTitle: comic.latestChapter,
+      latestChapterUpdatedAt: comic.latestChapterTime,
     });
     setBookmarkedKeys((prev) => {
       const next = new Set(prev);

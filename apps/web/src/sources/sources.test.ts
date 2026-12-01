@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatChapterTimeAgo,
+  formatRelativeTime,
   getAdjacentChapters,
   hasNewerChapter,
   normalizeChaptersNewestFirst,
@@ -113,6 +115,7 @@ describe('TruyenQQ category URLs & parsers', () => {
               <a href="/truyen-tranh/gia-dinh-diep-vien-7004">
                 <img src="https://i.hinhhinh.com/ebook/190x247/spy-x-family.jpg" alt="Spy x Family" />
               </a>
+              <div class="top-notice"><span class="time-ago">6 Phút Trước</span></div>
             </div>
             <div class="book_info">
               <div class="book_name"><h3><a title="Gia Đình Điệp Viên" href="/truyen-tranh/gia-dinh-diep-vien-7004">Gia Đình Điệp Viên</a></h3></div>
@@ -131,6 +134,7 @@ describe('TruyenQQ category URLs & parsers', () => {
       coverUrl: 'https://i.hinhhinh.com/ebook/190x247/spy-x-family.jpg',
       coverReferer: 'https://truyenqqko.com',
       latestChapter: 'Chương 144',
+      latestChapterTime: '6 phút trước',
     });
 
     const searchHtml = `
@@ -230,6 +234,15 @@ describe('TruyenQQ category URLs & parsers', () => {
       new Date(2026, 10, 29, 14, 30).getTime()
     );
     expect(parseChapterUpdatedAt('')).toBeUndefined();
+  });
+
+  it('formats relative time labels accurately', () => {
+    const now = new Date(2026, 11, 1, 12, 0, 0).getTime();
+    expect(formatRelativeTime(now - 20_000, now)).toBe('Vừa xong');
+    expect(formatRelativeTime(now - 15 * 60_000, now)).toBe('15 phút trước');
+    expect(formatRelativeTime(now - 3 * 3_600_000, now)).toBe('3 giờ trước');
+    expect(formatRelativeTime(now - 2 * 86_400_000, now)).toBe('2 ngày trước');
+    expect(formatChapterTimeAgo('29/11/2026', now)).toBe('2 ngày trước');
   });
 
   it('builds TruyenQQ advanced search URLs with genres, exclusions, filters, and pagination', () => {

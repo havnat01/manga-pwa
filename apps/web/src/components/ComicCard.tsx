@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { ComicSummary } from '../sources/types';
@@ -94,6 +94,12 @@ export function ComicCard({
           <h3 className="h-[36px] text-[13px] font-semibold leading-[18px] text-zinc-100 line-clamp-2 overflow-hidden">
             {comic.title}
           </h3>
+          {comic.latestChapterTime && (
+            <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400 truncate">
+              <Clock className="w-3 h-3 shrink-0 text-zinc-500" />
+              <span className="truncate">{comic.latestChapterTime}</span>
+            </p>
+          )}
         </div>
       </Link>
     </div>

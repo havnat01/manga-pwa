@@ -10,7 +10,12 @@ import {
   type BookmarkRecord,
   type HistoryRecord,
 } from '../services/db';
-import { hasNewerChapter, normalizeChaptersNewestFirst } from '../sources/chapters';
+import {
+  formatChapterTimeAgo,
+  formatRelativeTime,
+  hasNewerChapter,
+  normalizeChaptersNewestFirst,
+} from '../sources/chapters';
 import { truyenqqSource } from '../sources/truyenqq';
 
 const AUTO_CHECK_STALE_MS = 10 * 60 * 1000;
@@ -275,16 +280,21 @@ export function LibraryPage() {
                           )}
                         </div>
 
-                        {bm.latestChapterTitle && (
-                          <p
-                            className={`text-xs truncate ${
-                              hasNew ? 'text-emerald-300 font-medium' : 'text-zinc-400'
-                            }`}
-                          >
-                            Mới nhất: {bm.latestChapterTitle}
-                            {bm.latestChapterUpdatedAt ? ` • ${bm.latestChapterUpdatedAt}` : ''}
-                          </p>
-                        )}
+                        {bm.latestChapterTitle && (() => {
+                          const relativeTime =
+                            formatRelativeTime(bm.latestChapterUpdatedAtMs) ??
+                            formatChapterTimeAgo(bm.latestChapterUpdatedAt, bm.lastCheckedAt);
+                          return (
+                            <p
+                              className={`text-xs truncate ${
+                                hasNew ? 'text-emerald-300 font-medium' : 'text-zinc-400'
+                              }`}
+                            >
+                              Mới nhất: {bm.latestChapterTitle}
+                              {relativeTime ? ` • ${relativeTime}` : ''}
+                            </p>
+                          );
+                        })()}
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
