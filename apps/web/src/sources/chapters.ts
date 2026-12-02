@@ -151,9 +151,18 @@ export function formatRelativeTime(
   return `${years} năm trước`;
 }
 
+const DATE_ONLY_REGEX = /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/;
+
+export function isDateOnlyChapterTime(text?: string): boolean {
+  if (!text) return false;
+  return DATE_ONLY_REGEX.test(text.trim());
+}
+
 /**
  * Normalizes a raw chapter time string (e.g. "6 Phút Trước" or "29/11/2026")
  * into a consistent relative time label when parseable.
+ * For date-only strings without hours/minutes, compares calendar days
+ * ("Hôm nay", "Hôm qua", "N ngày trước") instead of assuming 00:00.
  */
 export function formatChapterTimeAgo(
   raw?: string,
@@ -162,6 +171,29 @@ export function formatChapterTimeAgo(
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
+
+  if (isDateOnlyChapterTime(trimmed)) {
+    const match = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (match) {
+      const day = Number(match[1]);
+      const month = Number(match[2]);
+      const year = Number(match[3]);
+      const targetMidnight = new Date(year, month - 1, day).getTime();
+      const refDate = new Date(referenceNow);
+      const refMidnight = new Date(
+        refDate.getFullYear(),
+        refDate.getMonth(),
+        refDate.getDate()
+      ).getTime();
+      const diffDays = Math.round((refMidnight - targetMidnight) / 86_400_000);
+      if (diffDays <= 0) return 'Hôm nay';
+      if (diffDays === 1) return 'Hôm qua';
+      if (diffDays < 30) return `${diffDays} ngày trước`;
+      if (diffDays < 365) return `${Math.floor(diffDays / 30)} tháng trước`;
+      return `${Math.floor(diffDays / 365)} năm trước`;
+    }
+  }
+
   const parsed = parseChapterUpdatedAt(trimmed, referenceNow);
   if (parsed !== undefined) {
     return formatRelativeTime(parsed, referenceNow);

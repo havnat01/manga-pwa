@@ -204,7 +204,10 @@ export function parseTruyenQQListHtml(html: string, baseUrl = TRUYENQQ_BASE_URL)
     const title =
       cleanText(linkEl?.getAttribute('title')) || cleanText(linkEl?.textContent) || 'Không rõ tên';
     const coverUrl = extractImageUrl(card.querySelector('.book_avatar img'), cleanBase);
-    const latestChapter = cleanText(card.querySelector('.last_chapter a')?.textContent) || undefined;
+    const latestChapAnchor = card.querySelector('.last_chapter a');
+    const latestChapter = cleanText(latestChapAnchor?.textContent) || undefined;
+    const latestChapterUrl =
+      resolveUrl(latestChapAnchor?.getAttribute('href'), cleanBase) || undefined;
     const rawTimeAgo = cleanText(card.querySelector('.top-notice .time-ago')?.textContent) || undefined;
     const latestChapterTime = formatChapterTimeAgo(rawTimeAgo);
 
@@ -216,6 +219,7 @@ export function parseTruyenQQListHtml(html: string, baseUrl = TRUYENQQ_BASE_URL)
       coverUrl,
       coverReferer: cleanBase,
       latestChapter,
+      latestChapterUrl,
       latestChapterTime,
     });
   }

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { parseChapterUpdatedAt } from '../sources/chapters';
+import { isDateOnlyChapterTime, parseChapterUpdatedAt } from '../sources/chapters';
 import { TRUYENQQ_BASE_URL, TRUYENQQ_SOURCE_ID } from '../sources/truyenqq';
 
 export interface BookmarkRecord {
@@ -148,10 +148,24 @@ export async function updateBookmarkLatest(
   const key = makeComicKey(comicId, sourceId);
   const existing = await db.bookmarks.get(key);
   if (!existing) return;
-  const nextUpdatedAt = latestChapterUpdatedAt ?? existing.latestChapterUpdatedAt;
-  const parsedUpdatedAtMs = latestChapterUpdatedAt
+
+  const sameChapter =
+    Boolean(latestChapterTitle) && existing.latestChapterTitle === latestChapterTitle;
+  const keepPreciseExistingTime =
+    sameChapter &&
+    Boolean(existing.latestChapterUpdatedAt) &&
+    !isDateOnlyChapterTime(existing.latestChapterUpdatedAt) &&
+    isDateOnlyChapterTime(latestChapterUpdatedAt);
+
+  const nextUpdatedAt = keepPreciseExistingTime
+    ? existing.latestChapterUpdatedAt
+    : latestChapterUpdatedAt ?? existing.latestChapterUpdatedAt;
+  const parsedUpdatedAtMs = keepPreciseExistingTime
+    ? existing.latestChapterUpdatedAtMs
+    : latestChapterUpdatedAt
     ? parseChapterUpdatedAt(latestChapterUpdatedAt)
     : existing.latestChapterUpdatedAtMs;
+
   await db.bookmarks.put({
     ...existing,
     latestChapterId: latestChapterId ?? existing.latestChapterId,

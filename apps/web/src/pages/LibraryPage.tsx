@@ -14,11 +14,22 @@ import {
   formatChapterTimeAgo,
   formatRelativeTime,
   hasNewerChapter,
+  isDateOnlyChapterTime,
   normalizeChaptersNewestFirst,
 } from '../sources/chapters';
 import { truyenqqSource } from '../sources/truyenqq';
+import type { ComicSummary } from '../sources/types';
 
 const AUTO_CHECK_STALE_MS = 10 * 60 * 1000;
+const LATEST_FEED_PAGES = 2;
+
+function normalizeComicPath(idOrUrl: string): string {
+  try {
+    return new URL(idOrUrl).pathname.replace(/\/+$/, '');
+  } catch {
+    return idOrUrl.replace(/\/+$/, '');
+  }
+}
 
 function renderReadStatusBadge(scrollPercent: number) {
   const pct = Math.min(100, Math.max(0, Math.round(scrollPercent)));
@@ -87,41 +98,85 @@ export function LibraryPage() {
       if (targets.length === 0) return;
 
       setChecking(true);
-      let completed = 0;
-      setCheckProgress(`0/${targets.length}`);
+      setCheckProgress('Đang quét mới nhất...');
 
       try {
-        const queue = [...targets];
-        const workers = Array.from({ length: Math.min(2, queue.length) }, async () => {
-          while (queue.length > 0) {
-            const bm = queue.shift();
-            if (!bm) break;
-            try {
-              const detail = await truyenqqSource.getComicDetail(
-                bm.comicId,
-                settings.proxyUrl,
-                undefined,
-                settings.sourceBaseUrl
-              );
-              const latest = normalizeChaptersNewestFirst(detail.chapters)[0];
-              if (latest) {
-                await updateBookmarkLatest(
-                  bm.sourceId,
-                  bm.comicId,
-                  latest.id,
-                  latest.title,
-                  latest.updatedAt
-                );
-              }
-            } catch {
-              // Skip single failed comic check silently
-            } finally {
-              completed += 1;
-              setCheckProgress(`${completed}/${targets.length}`);
+        // 1. Fast bulk check: 2 requests to 'latest' feed cover ~84 recently updated comics
+        const feedMap = new Map<string, ComicSummary>();
+        const feedPages = await Promise.allSettled(
+          Array.from({ length: LATEST_FEED_PAGES }, (_, i) =>
+            truyenqqSource.getByCategory(
+              'latest',
+              i + 1,
+              settings.proxyUrl,
+              undefined,
+              settings.sourceBaseUrl
+            )
+          )
+        );
+        for (const res of feedPages) {
+          if (res.status !== 'fulfilled') continue;
+          for (const comic of res.value) {
+            const pathKey = normalizeComicPath(comic.id);
+            if (!feedMap.has(pathKey)) {
+              feedMap.set(pathKey, comic);
             }
           }
-        });
-        await Promise.all(workers);
+        }
+
+        const remaining: BookmarkRecord[] = [];
+        for (const bm of targets) {
+          const matched = feedMap.get(normalizeComicPath(bm.comicId));
+          if (matched && matched.latestChapter) {
+            await updateBookmarkLatest(
+              bm.sourceId,
+              bm.comicId,
+              matched.latestChapterUrl,
+              matched.latestChapter,
+              matched.latestChapterTime
+            );
+          } else if (forceAll || !bm.latestChapterId || !bm.latestChapterUpdatedAtMs) {
+            remaining.push(bm);
+          }
+        }
+
+        // 2. Fallback detail fetch only for unmatched comics (or never-checked ones)
+        if (remaining.length > 0) {
+          let completed = 0;
+          setCheckProgress(`0/${remaining.length}`);
+          const queue = [...remaining];
+          const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+            while (queue.length > 0) {
+              const bm = queue.shift();
+              if (!bm) break;
+              try {
+                const detail = await truyenqqSource.getComicDetail(
+                  bm.comicId,
+                  settings.proxyUrl,
+                  undefined,
+                  settings.sourceBaseUrl
+                );
+                const latest = normalizeChaptersNewestFirst(detail.chapters)[0];
+                if (latest) {
+                  await updateBookmarkLatest(
+                    bm.sourceId,
+                    bm.comicId,
+                    latest.id,
+                    latest.title,
+                    latest.updatedAt
+                  );
+                }
+              } catch {
+                // Skip single failed comic check silently
+              } finally {
+                completed += 1;
+                setCheckProgress(`${completed}/${remaining.length}`);
+              }
+            }
+          });
+          await Promise.all(workers);
+        }
+
         await loadData();
       } finally {
         setChecking(false);
@@ -288,9 +343,10 @@ export function LibraryPage() {
                         </div>
 
                         {bm.latestChapterTitle && (() => {
-                          const relativeTime =
-                            formatRelativeTime(bm.latestChapterUpdatedAtMs) ??
-                            formatChapterTimeAgo(bm.latestChapterUpdatedAt, bm.lastCheckedAt);
+                          const relativeTime = isDateOnlyChapterTime(bm.latestChapterUpdatedAt)
+                            ? formatChapterTimeAgo(bm.latestChapterUpdatedAt)
+                            : formatRelativeTime(bm.latestChapterUpdatedAtMs) ??
+                              formatChapterTimeAgo(bm.latestChapterUpdatedAt, bm.lastCheckedAt);
                           return (
                             <p
                               className={`text-xs truncate ${

@@ -207,6 +207,7 @@ export function SearchPage() {
       url: comic.url,
       coverUrl: comic.coverUrl,
       coverReferer: comic.coverReferer,
+      latestChapterId: comic.latestChapterUrl,
       latestChapterTitle: comic.latestChapter,
       latestChapterUpdatedAt: comic.latestChapterTime,
     });

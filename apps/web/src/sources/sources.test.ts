@@ -134,6 +134,7 @@ describe('TruyenQQ category URLs & parsers', () => {
       coverUrl: 'https://i.hinhhinh.com/ebook/190x247/spy-x-family.jpg',
       coverReferer: 'https://truyenqqko.com',
       latestChapter: 'Chương 144',
+      latestChapterUrl: 'https://truyenqqko.com/truyen-tranh/gia-dinh-diep-vien-7004-chap-144',
       latestChapterTime: '6 phút trước',
     });
 
@@ -242,6 +243,8 @@ describe('TruyenQQ category URLs & parsers', () => {
     expect(formatRelativeTime(now - 15 * 60_000, now)).toBe('15 phút trước');
     expect(formatRelativeTime(now - 3 * 3_600_000, now)).toBe('3 giờ trước');
     expect(formatRelativeTime(now - 2 * 86_400_000, now)).toBe('2 ngày trước');
+    expect(formatChapterTimeAgo('01/12/2026', now)).toBe('Hôm nay');
+    expect(formatChapterTimeAgo('30/11/2026', now)).toBe('Hôm qua');
     expect(formatChapterTimeAgo('29/11/2026', now)).toBe('2 ngày trước');
   });
 
