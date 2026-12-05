@@ -1,5 +1,6 @@
 import { BookMarked, Compass, Search, Settings } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Khám phá', icon: Compass },
@@ -9,6 +10,8 @@ const NAV_ITEMS = [
 ];
 
 export function Layout() {
+  const { googleUser, syncStatus } = useApp();
+
   return (
     <div className="min-h-dvh flex flex-col bg-[#0b0b0f] text-zinc-100">
       {/* Top Bar */}
@@ -21,26 +24,58 @@ export function Layout() {
             <span>MangaFlow</span>
           </NavLink>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <div className="flex items-center gap-2">
+            {/* Desktop Navigation */}
+            <nav className="hidden md:flex items-center gap-1">
+              {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className={({ isActive }) =>
+                    `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-indigo-600/20 text-indigo-300'
+                        : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </nav>
+
+            {googleUser && (
               <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-indigo-600/20 text-indigo-300'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
-                  }`
-                }
+                to="/settings"
+                title={`Đã đăng nhập: ${googleUser.email}`}
+                className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 transition-colors"
               >
-                <Icon className="w-4 h-4" />
-                <span>{label}</span>
+                {googleUser.picture ? (
+                  <img
+                    src={googleUser.picture}
+                    alt={googleUser.name}
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="w-6 h-6 rounded-full bg-indigo-600/40 text-indigo-200 text-xs font-bold flex items-center justify-center">
+                    {googleUser.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    syncStatus === 'syncing'
+                      ? 'bg-amber-400 animate-pulse'
+                      : syncStatus === 'error'
+                      ? 'bg-rose-400'
+                      : 'bg-emerald-400'
+                  }`}
+                />
               </NavLink>
-            ))}
-          </nav>
+            )}
+          </div>
         </div>
       </header>
 

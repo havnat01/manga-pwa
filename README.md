@@ -7,6 +7,7 @@ Web App đọc truyện tranh từ **TruyenQQ** **không quảng cáo**, giao di
 - **Khám phá & Thể loại**: Tab **Mới cập nhật**, **Top Tuần**, **Top Tháng**, **Manhwa**, **Manhua**, **Romance** lấy trực tiếp từ `truyenqqko.com` (hoặc domain tùy chỉnh), hỗ trợ hủy request cũ khi chuyển tab nhanh.
 - **Tìm kiếm & Đọc cuộn dọc**: Tìm truyện theo tên, xem chi tiết truyện kèm **ngày cập nhật từng chap**, đọc cuộn dọc toàn màn hình (tự động bỏ ảnh quảng cáo trang đầu & trang cuối) và lưu chính xác `%` vị trí cuộn dở.
 - **Tủ truyện cá nhân (`IndexedDB`)**: Theo dõi truyện, hiển thị **chap đọc gần nhất** và tự động báo **Có chap mới** khi có chương mới hơn. Hỗ trợ **Export / Import JSON** để sao lưu.
+- **Đăng nhập Google & Đồng bộ đám mây**: Đăng nhập bằng tài khoản Google để tự động đồng bộ tủ truyện, lịch sử đọc và tiến độ chương giữa các thiết bị thông qua Google Drive (`appDataFolder` riêng tư).
 - **Đổi domain linh hoạt**: Khi TruyenQQ đổi tên miền mới, cập nhật ngay trong tab **Cài đặt → Domain TruyenQQ** mà vẫn giữ nguyên tủ truyện và lịch sử đọc.
 - **PWA Mobile-first**: Cài đặt **Add to Home Screen** trên Safari iOS / Chrome Android.
 
@@ -51,6 +52,22 @@ Web App đọc truyện tranh từ **TruyenQQ** **không quảng cáo**, giao di
 4. Từ sau trở đi, mỗi khi bạn `git push` thay đổi mới lên nhánh `main` trên GitHub, Vercel sẽ tự động build lại và cập nhật bản web mới.
 
 > *(Tùy chọn mở rộng)* Nếu dùng vượt ngưỡng 10 GB/tháng Fast Origin Transfer trên Vercel Hobby, bạn có thể deploy riêng `apps/proxy` lên Cloudflare Workers (`npm run deploy -w apps/proxy`), rồi nhập URL Worker vào mục **Cài đặt → Micro-Proxy** trên app.
+
+---
+
+## Cấu hình Đăng nhập Google để Đồng bộ truyện (Google Drive AppData)
+
+Tính năng đồng bộ lưu dữ liệu trực tiếp vào thư mục ẩn `appDataFolder` trên Google Drive của chính người dùng (không cần server/database riêng):
+
+1. Truy cập [Google Cloud Console](https://console.cloud.google.com/) → Tạo hoặc chọn Project.
+2. Vào **APIs & Services → Library**, bật **Google Drive API**.
+3. Vào **APIs & Services → OAuth consent screen**:
+   - Chọn **External**, điền tên app (vd: `MangaFlow Reader`), thêm scope `.../auth/drive.appdata`, `userinfo.email`, `userinfo.profile`.
+   - Nếu app đang ở chế độ **Testing**, thêm email Google của bạn vào mục **Test users** (hoặc bấm **Publish App**).
+4. Vào **APIs & Services → Credentials → Create Credentials → OAuth client ID** → Chọn **Web application**:
+   - **Authorized JavaScript origins**: thêm `http://localhost:5173` (khi chạy local) và domain Vercel của bạn (vd: `https://your-app.vercel.app`).
+   - Sao chép **Client ID** (`...apps.googleusercontent.com`).
+5. Khai báo biến môi trường `VITE_GOOGLE_CLIENT_ID=<Client ID>` trong phần **Environment Variables** trên Vercel (và trong file `apps/web/.env.local` khi chạy local).
 
 ---
 

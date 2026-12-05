@@ -1,10 +1,12 @@
-import { BookMarked, History, Play, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { BookMarked, Cloud, History, Play, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import {
   db,
+  deleteBookmark,
+  deleteHistory,
   getAllHistory,
   updateBookmarkLatest,
   type BookmarkRecord,
@@ -55,7 +57,16 @@ function renderReadStatusBadge(scrollPercent: number) {
 }
 
 export function LibraryPage() {
-  const { settings, settingsLoaded } = useApp();
+  const {
+    settings,
+    settingsLoaded,
+    googleUser,
+    syncStatus,
+    syncError,
+    lastSyncedAt,
+    syncVersion,
+    syncNow,
+  } = useApp();
   const [tab, setTab] = useState<'bookmarks' | 'history'>('bookmarks');
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
   const [history, setHistory] = useState<HistoryRecord[]>([]);
@@ -200,13 +211,18 @@ export function LibraryPage() {
     };
   }, [settingsLoaded, loadData, checkUpdates]);
 
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    void loadData();
+  }, [settingsLoaded, syncVersion, loadData]);
+
   const removeHistory = async (key: string) => {
-    await db.history.delete(key);
+    await deleteHistory(key);
     setHistory((prev) => prev.filter((item) => item.key !== key));
   };
 
   const removeBookmark = async (key: string) => {
-    await db.bookmarks.delete(key);
+    await deleteBookmark(key);
     setBookmarks((prev) => prev.filter((item) => item.key !== key));
   };
 
@@ -239,6 +255,43 @@ export function LibraryPage() {
           </button>
         </div>
       </div>
+
+      {/* Google Sync Status Bar */}
+      {googleUser ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800/80 px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0 text-xs">
+            <Cloud className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span className="text-zinc-200 font-medium truncate">{googleUser.email}</span>
+            {syncError ? (
+              <span className="text-rose-300 truncate">• {syncError}</span>
+            ) : lastSyncedAt ? (
+              <span className="text-zinc-400 hidden sm:inline">
+                • Đồng bộ {formatRelativeTime(lastSyncedAt)}
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={syncStatus === 'syncing'}
+            onClick={() => void syncNow(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-xs font-medium text-zinc-200 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+            <span>{syncStatus === 'syncing' ? 'Đang đồng bộ...' : 'Đồng bộ'}</span>
+          </button>
+        </div>
+      ) : (
+        <Link
+          to="/settings"
+          className="flex items-center justify-between gap-2 rounded-xl bg-zinc-900/40 hover:bg-zinc-900/70 border border-zinc-800/70 px-3 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <Cloud className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span>Đăng nhập bằng Google để đồng bộ tủ truyện & lịch sử giữa các thiết bị</span>
+          </span>
+          <span className="text-indigo-400 font-medium shrink-0">Cài đặt →</span>
+        </Link>
+      )}
 
       {tab === 'bookmarks' && (
         <>

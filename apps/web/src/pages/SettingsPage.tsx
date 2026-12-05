@@ -1,8 +1,8 @@
-import { BookOpen, CheckCircle2, Download, Globe, RotateCcw, Server, Upload } from 'lucide-react';
+import { BookOpen, CheckCircle2, Download, Globe, RotateCcw, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { GoogleSyncSection } from '../components/GoogleSyncSection';
 import { useApp } from '../context/AppContext';
 import { exportBackupJson, importBackupJson } from '../services/backup';
-import { normalizeProxyUrl } from '../services/fetcher';
 import {
   normalizeSourceBaseUrl,
   TRUYENQQ_BASE_URL,
@@ -20,23 +20,11 @@ export function SettingsPage() {
     message: string;
   } | null>(null);
   const [testingDomain, setTestingDomain] = useState(false);
-
-  const [proxyInput, setProxyInput] = useState(settings.proxyUrl);
-  const [proxyStatus, setProxyStatus] = useState<{
-    ok: boolean;
-    message: string;
-    hosts?: string[];
-  } | null>(null);
-  const [testingProxy, setTestingProxy] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setDomainInput(settings.sourceBaseUrl);
   }, [settings.sourceBaseUrl]);
-
-  useEffect(() => {
-    setProxyInput(settings.proxyUrl);
-  }, [settings.proxyUrl]);
 
   const handleSaveDomain = async () => {
     try {
@@ -101,41 +89,6 @@ export function SettingsPage() {
     }
   };
 
-  const handleSaveProxy = async () => {
-    const normalized = normalizeProxyUrl(proxyInput);
-    await updateSettings({ proxyUrl: normalized });
-    exploreSessionCache.clear();
-    searchSessionCache.clear();
-    setProxyStatus({ ok: true, message: 'Đã lưu Proxy URL.' });
-  };
-
-  const handleTestProxy = async () => {
-    const normalized = normalizeProxyUrl(proxyInput);
-    if (!normalized) {
-      setProxyStatus({ ok: false, message: 'Vui lòng nhập Proxy URL trước.' });
-      return;
-    }
-    setTestingProxy(true);
-    setProxyStatus(null);
-    try {
-      const res = await fetch(`${normalized}/health`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { ok?: boolean; allowedHosts?: string[] };
-      setProxyStatus({
-        ok: Boolean(data.ok),
-        message: 'Kết nối Micro-Proxy thành công!',
-        hosts: data.allowedHosts,
-      });
-    } catch (err) {
-      setProxyStatus({
-        ok: false,
-        message: `Không kết nối được: ${(err as Error).message}`,
-      });
-    } finally {
-      setTestingProxy(false);
-    }
-  };
-
   const handleExport = async () => {
     const json = await exportBackupJson();
     const blob = new Blob([json], { type: 'application/json' });
@@ -168,6 +121,9 @@ export function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="text-lg sm:text-xl font-bold text-zinc-100">Cài đặt</h1>
+
+      {/* 0. Google Account Sync */}
+      <GoogleSyncSection />
 
       {/* 1. TruyenQQ Domain Settings */}
       <section className="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
@@ -233,67 +189,7 @@ export function SettingsPage() {
         )}
       </section>
 
-      {/* 2. Micro-Proxy Settings */}
-      <section className="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Server className="w-4 h-4 text-indigo-400" />
-          <h2 className="text-sm font-bold text-zinc-100">Micro-Proxy (Vercel / Cloudflare Worker)</h2>
-        </div>
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          Khi deploy trên Vercel, mặc định dùng <code className="text-zinc-200">/api</code> cùng domain.
-          Khi chạy local qua Vite dev server, mặc định dùng <code className="text-zinc-200">/proxy-api</code>.
-          Bạn cũng có thể đổi sang URL Cloudflare Worker riêng nếu muốn tách băng thông ảnh.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="text"
-            value={proxyInput}
-            onChange={(e) => setProxyInput(e.target.value)}
-            placeholder="/api hoặc /proxy-api hoặc https://your-worker.workers.dev"
-            className="flex-1 rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void handleSaveProxy()}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
-            >
-              Lưu
-            </button>
-            <button
-              type="button"
-              disabled={testingProxy}
-              onClick={() => void handleTestProxy()}
-              className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100"
-            >
-              {testingProxy ? 'Đang kiểm tra...' : 'Kiểm tra'}
-            </button>
-          </div>
-        </div>
-
-        {proxyStatus && (
-          <div
-            className={`rounded-xl p-3 text-xs space-y-1 ${
-              proxyStatus.ok
-                ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
-                : 'bg-rose-500/10 border border-rose-500/30 text-rose-200'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 font-medium">
-              {proxyStatus.ok && <CheckCircle2 className="w-4 h-4" />}
-              <span>{proxyStatus.message}</span>
-            </div>
-            {proxyStatus.hosts && (
-              <p className="text-emerald-300/80">
-                ALLOWED_HOSTS: {proxyStatus.hosts.join(', ') || '(trống)'}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* 3. Reader Settings */}
+      {/* 2. Reader Settings */}
       <section className="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-indigo-400" />

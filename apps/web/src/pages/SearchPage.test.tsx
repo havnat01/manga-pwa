@@ -23,6 +23,14 @@ describe('SearchPage persistence', () => {
       },
       settingsLoaded: true,
       updateSettings: vi.fn(),
+      googleUser: null,
+      syncStatus: 'idle',
+      syncError: null,
+      lastSyncedAt: null,
+      syncVersion: 0,
+      signInGoogle: vi.fn(),
+      signOutGoogleAccount: vi.fn(),
+      syncNow: vi.fn(),
     });
     vi.spyOn(dbService, 'getBookmarkedKeys').mockResolvedValue(new Set());
   });
